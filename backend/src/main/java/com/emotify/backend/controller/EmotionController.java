@@ -55,47 +55,77 @@ public class EmotionController {
                 return ResponseEntity.badRequest().body(Map.of("error", "images field is required"));
             }
 
-            // Detect emotion for each frame
-            List<String> emotions = new ArrayList<>();
+            // Predict emotion scores for each frame without writing duplicate history rows
+            Map<String, Double> weightedScores = new HashMap<>();
+            double totalWeight = 0.0;
+            int validFrames = 0;
+
             for (String image : images) {
                 try {
-                    Map<String, Object> result = emotionService.detectEmotion(image, email);
-                    emotions.add((String) result.get("emotion"));
+                    Map<String, Object> result = emotionService.predictEmotion(image);
+                    double frameConf = result.get("confidence") instanceof Number n ? n.doubleValue() : 1.0;
+                    double weight = Math.max(frameConf, 0.1);
+
+                    Object rawScores = result.get("all_scores");
+                    if (rawScores instanceof Map<?, ?> scoreMap && !scoreMap.isEmpty()) {
+                        for (Map.Entry<?, ?> entry : scoreMap.entrySet()) {
+                            if (entry.getKey() instanceof String emo && entry.getValue() instanceof Number val) {
+                                weightedScores.merge(emo, val.doubleValue() * weight, Double::sum);
+                            }
+                        }
+                        totalWeight += weight;
+                        validFrames++;
+                    } else if (result.get("emotion") instanceof String emo) {
+                        weightedScores.merge(emo, weight, Double::sum);
+                        totalWeight += weight;
+                        validFrames++;
+                    }
                 } catch (Exception e) {
                     // skip failed frames
                 }
             }
 
-            if (emotions.isEmpty()) {
+            if (validFrames == 0 || weightedScores.isEmpty() || totalWeight <= 0) {
                 return ResponseEntity.badRequest().body(Map.of("error", "No emotions detected"));
             }
 
-            // Count emotion frequencies
-            Map<String, Long> counts = emotions.stream()
-                    .collect(java.util.stream.Collectors.groupingBy(e -> e, java.util.stream.Collectors.counting()));
+            // Normalize averaged scores across frames
+            Map<String, Double> avgScores = new HashMap<>();
+            double scoreSum = 0.0;
+            for (Map.Entry<String, Double> entry : weightedScores.entrySet()) {
+                double avg = entry.getValue() / totalWeight;
+                avgScores.put(entry.getKey(), avg);
+                scoreSum += avg;
+            }
 
-            // Build emotion breakdown with percentage
+            // Sort by probability descending and keep meaningful emotions (>= 5%, or top 1)
+            List<Map.Entry<String, Double>> sorted = avgScores.entrySet().stream()
+                    .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))
+                    .toList();
+
+            double norm = scoreSum > 0 ? scoreSum : 1.0;
+            String dominantEmotion = sorted.get(0).getKey();
+            double dominantConfidence = sorted.get(0).getValue() / norm;
+
+            emotionService.saveHistory(email, dominantEmotion, Math.round(dominantConfidence * 10000.0) / 10000.0);
+
             List<Map<String, Object>> breakdown = new ArrayList<>();
-            for (Map.Entry<String, Long> entry : counts.entrySet()) {
+            for (Map.Entry<String, Double> entry : sorted) {
+                int pct = (int) Math.round((entry.getValue() / norm) * 100.0);
+                if (pct < 5 && !breakdown.isEmpty()) {
+                    continue;
+                }
                 Map<String, Object> item = new HashMap<>();
                 item.put("emotion", entry.getKey());
-                item.put("count", entry.getValue());
-                item.put("percentage", (int) Math.round((entry.getValue() * 100.0) / emotions.size()));
+                item.put("percentage", Math.max(pct, 1));
                 item.put("songs", recommendService.recommend(entry.getKey()));
                 breakdown.add(item);
             }
 
-            // Sort by percentage descending
-            breakdown.sort((a, b) -> {
-                int pctA = ((Number) a.get("percentage")).intValue();
-                int pctB = ((Number) b.get("percentage")).intValue();
-                return pctB - pctA;
-            });
-
             return ResponseEntity.ok(Map.of(
                     "breakdown", breakdown,
-                    "dominant", breakdown.get(0).get("emotion"),
-                    "totalFrames", emotions.size()
+                    "dominant", dominantEmotion,
+                    "totalFrames", validFrames
             ));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));

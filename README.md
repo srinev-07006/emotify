@@ -1,6 +1,6 @@
 # Emotify
 
-Emotify is a full-stack emotion-based music recommendation web application. It captures short webcam scans, detects facial emotions using DeepFace, recommends matching tracks via the iTunes Search API, and lets users save playlists, track mood history, and rate songs.
+Emotify is a full-stack emotion-based music recommendation web application. It captures short webcam scans, detects facial emotions using an AffectNet-trained EfficientNet-B2 ONNX model (`hsemotion-onnx`), recommends matching tracks via the iTunes Search API, and lets users save playlists, track mood history, and rate songs.
 
 ---
 
@@ -13,12 +13,12 @@ React Web App (emotify-web/)  :3000
 Spring Boot API (backend/)    :8080  ──► PostgreSQL (Users, History, Playlists, Feedback)
         │                            ──► iTunes Search API (Track Recommendations)
         ▼  POST /predict (base64 frame)
-FastAPI + DeepFace (main.py)  :8000
+FastAPI + HSEmotion (main.py) :8000
 ```
 
-1. **Frontend (`emotify-web/`)** — React app using `face-api.js` (`TinyFaceDetector`) for real-time face bounding-box tracking and cropping over a 5-second, 4-frame webcam scan.
-2. **Backend (`backend/`)** — Spring Boot 3.5 (Java 17) REST API handling JWT authentication, emotion-scan aggregation, PostgreSQL persistence, playlist management, analytics, and iTunes track lookups.
-3. **ML Service (`main.py`)** — FastAPI + DeepFace (`0.0.92`) service exposing `/predict` for emotion classification across 7 categories (`happy`, `sad`, `angry`, `neutral`, `fear`, `surprise`, `disgust`).
+1. **Frontend (`emotify-web/`)** — React app using `face-api.js` (`TinyFaceDetector`) for real-time face bounding-box tracking and tight cropping over a 5-second, 6-frame webcam scan.
+2. **Backend (`backend/`)** — Spring Boot 3.5 (Java 17) REST API handling JWT authentication, confidence-weighted multi-frame emotion aggregation, PostgreSQL persistence, playlist management, analytics, and iTunes track lookups.
+3. **ML Service (`main.py`)** — FastAPI + `hsemotion-onnx` (`enet_b2_7`) service with OpenCV face extraction and horizontal-flip test-time augmentation, classifying 7 emotions (`angry`, `disgust`, `fear`, `happy`, `neutral`, `sad`, `surprise`).
 
 ---
 
@@ -39,7 +39,7 @@ FastAPI + DeepFace (main.py)  :8000
 | --- | --- |
 | **Frontend** | React 19, Axios, `face-api.js` (TinyFaceDetector) |
 | **Backend** | Java 17, Spring Boot 3.5.16, Spring Security, Spring Data JPA, JJWT (`0.11.5`), PostgreSQL |
-| **ML Service** | Python 3.11, FastAPI, Uvicorn, DeepFace `0.0.92`, `tf-keras`, OpenCV, Pillow |
+| **ML Service** | Python 3.11, FastAPI, Uvicorn, `hsemotion-onnx` (`enet_b2_7`), ONNX Runtime, OpenCV, Pillow |
 | **Deployment** | Docker (`backend/Dockerfile`, `Dockerfile.py`), Render (`render.yaml`), `backend/Procfile` |
 
 ---

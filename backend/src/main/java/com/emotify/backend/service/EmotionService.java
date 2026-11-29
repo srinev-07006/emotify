@@ -21,19 +21,21 @@ public class EmotionService {
     @Value("${python.service.url}")
     private String pythonServiceUrl;
 
-    public Map<String, Object> detectEmotion(String base64Image, String email) {
-        // Call Python FastAPI service
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> predictEmotion(String base64Image) {
         Map<String, String> request = Map.of("image", base64Image);
-        Map response = restTemplate.postForObject(
+        Map<String, Object> response = restTemplate.postForObject(
                 pythonServiceUrl + "/predict",
                 request,
                 Map.class
         );
+        if (response == null || !response.containsKey("emotion")) {
+            throw new RuntimeException("Invalid response from emotion service");
+        }
+        return response;
+    }
 
-        String emotion = (String) response.get("emotion");
-        Double confidence = ((Number) response.get("confidence")).doubleValue();
-
-        // Save to history
+    public void saveHistory(String email, String emotion, Double confidence) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
@@ -42,6 +44,14 @@ public class EmotionService {
         history.setEmotion(emotion);
         history.setConfidence(confidence);
         historyRepository.save(history);
+    }
+
+    public Map<String, Object> detectEmotion(String base64Image, String email) {
+        Map<String, Object> response = predictEmotion(base64Image);
+        String emotion = (String) response.get("emotion");
+        Double confidence = ((Number) response.get("confidence")).doubleValue();
+
+        saveHistory(email, emotion, confidence);
 
         return Map.of(
                 "emotion", emotion,

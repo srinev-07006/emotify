@@ -89,21 +89,24 @@ function Camera({ navigate, logout }) {
   const captureFrame = async () => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
+    let faceFound = false;
     if (modelsLoadedRef.current) {
       const detection = await faceapi.detectSingleFace(
         video,
         new faceapi.TinyFaceDetectorOptions({
           inputSize: 224,
-          scoreThreshold: 0.3,
+          scoreThreshold: 0.4,
         }),
       );
       if (detection) {
+        faceFound = true;
         const box = detection.box;
-        const pad = 50;
-        const x = Math.max(0, box.x - pad);
-        const y = Math.max(0, box.y - pad);
-        const w = Math.min(video.videoWidth - x, box.width + pad * 2);
-        const h = Math.min(video.videoHeight - y, box.height + pad * 2);
+        const padX = Math.round(box.width * 0.12);
+        const padY = Math.round(box.height * 0.12);
+        const x = Math.max(0, box.x - padX);
+        const y = Math.max(0, box.y - padY);
+        const w = Math.min(video.videoWidth - x, box.width + padX * 2);
+        const h = Math.min(video.videoHeight - y, box.height + padY * 2);
         canvas.width = w;
         canvas.height = h;
         canvas.getContext("2d").drawImage(video, x, y, w, h, 0, 0, w, h);
@@ -117,7 +120,10 @@ function Camera({ navigate, logout }) {
       canvas.height = video.videoHeight;
       canvas.getContext("2d").drawImage(video, 0, 0);
     }
-    return canvas.toDataURL("image/jpeg", 0.95).split(",")[1];
+    return {
+      image: canvas.toDataURL("image/jpeg", 0.95).split(",")[1],
+      faceFound,
+    };
   };
 
   const startScan = async () => {
@@ -125,7 +131,8 @@ function Camera({ navigate, logout }) {
     setScanning(true);
 
     const TOTAL = 5000;
-    const INTERVAL = 1250;
+    const FRAME_COUNT = 6;
+    const INTERVAL = 850;
     const captures = [];
 
     // Countdown display
@@ -137,21 +144,28 @@ function Camera({ navigate, logout }) {
       if (remaining <= 0) clearInterval(countTimer);
     }, 1000);
 
-    // Take 4 captures over 5 seconds
-    for (let i = 0; i < 4; i++) {
+    // Take 6 captures over ~5 seconds
+    for (let i = 0; i < FRAME_COUNT; i++) {
       await new Promise((r) => setTimeout(r, i === 0 ? 0 : INTERVAL));
       try {
-        const b64 = await captureFrame();
-        captures.push(b64);
+        const frame = await captureFrame();
+        captures.push(frame);
       } catch {}
     }
 
     // Wait for remaining time
-    await new Promise((r) => setTimeout(r, TOTAL - INTERVAL * 3));
+    const elapsed = INTERVAL * (FRAME_COUNT - 1);
+    if (TOTAL > elapsed) {
+      await new Promise((r) => setTimeout(r, TOTAL - elapsed));
+    }
     clearInterval(countTimer);
     setCountdown(null);
 
-    if (captures.length === 0) {
+    const faceCaptures = captures.filter((c) => c.faceFound).map((c) => c.image);
+    const imagesToSend =
+      faceCaptures.length > 0 ? faceCaptures : captures.map((c) => c.image);
+
+    if (imagesToSend.length === 0) {
       alert("Could not capture frames from camera.");
       setScanning(false);
       return;
@@ -159,7 +173,7 @@ function Camera({ navigate, logout }) {
 
     // Send all captures to backend
     try {
-      const res = await api.post("/emotion/detect-multi", { images: captures });
+      const res = await api.post("/emotion/detect-multi", { images: imagesToSend });
       stopCamera();
       navigate("result", res.data);
     } catch {
