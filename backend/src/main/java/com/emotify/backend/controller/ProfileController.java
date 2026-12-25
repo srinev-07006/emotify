@@ -79,12 +79,21 @@ public class ProfileController {
         try {
             var user = userRepository.findByEmail(auth.getName())
                     .orElseThrow(() -> new RuntimeException("User not found"));
-            SongFeedback feedback = new SongFeedback();
+            String songTitle = (String) body.get("songTitle");
+            String songArtist = (String) body.get("songArtist");
+            String emotion = (String) body.get("emotion");
+            Boolean liked = (Boolean) body.get("liked");
+
+            SongFeedback feedback = feedbackRepository
+                    .findFirstByUserIdAndSongTitleIgnoreCaseAndSongArtistIgnoreCaseAndEmotionIgnoreCase(
+                            user.getId(), songTitle, songArtist, emotion)
+                    .orElseGet(SongFeedback::new);
+
             feedback.setUserId(user.getId());
-            feedback.setSongTitle((String) body.get("songTitle"));
-            feedback.setSongArtist((String) body.get("songArtist"));
-            feedback.setEmotion((String) body.get("emotion"));
-            feedback.setLiked((Boolean) body.get("liked"));
+            feedback.setSongTitle(songTitle);
+            feedback.setSongArtist(songArtist);
+            feedback.setEmotion(emotion);
+            feedback.setLiked(liked);
             feedbackRepository.save(feedback);
             return ResponseEntity.ok(Map.of("message", "Feedback saved"));
         } catch (Exception e) {

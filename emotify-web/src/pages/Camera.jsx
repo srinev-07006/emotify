@@ -12,6 +12,7 @@ function Camera({ navigate, logout }) {
   const [scanning, setScanning] = useState(false);
   const [countdown, setCountdown] = useState(null);
   const [faceDetected, setFaceDetected] = useState(false);
+  const [mode, setMode] = useState("match");
   const detectionInterval = useRef(null);
 
   useEffect(() => {
@@ -173,7 +174,10 @@ function Camera({ navigate, logout }) {
 
     // Send all captures to backend
     try {
-      const res = await api.post("/emotion/detect-multi", { images: imagesToSend });
+      const res = await api.post("/emotion/detect-multi", {
+        images: imagesToSend,
+        mode,
+      });
       stopCamera();
       navigate("result", res.data);
     } catch {
@@ -289,6 +293,24 @@ function Camera({ navigate, logout }) {
             <div className="capture-inner">📸</div>
           </button>
         )}
+        <div className="mode-toggle" aria-label="Recommendation mode">
+          <button
+            type="button"
+            className={`mode-pill${mode === "match" ? " mode-pill-active" : ""}`}
+            onClick={() => setMode("match")}
+            disabled={scanning}
+          >
+            🎯 Match Mood
+          </button>
+          <button
+            type="button"
+            className={`mode-pill${mode === "uplift" ? " mode-pill-active" : ""}`}
+            onClick={() => setMode("uplift")}
+            disabled={scanning}
+          >
+            ☀️ Lift Mood
+          </button>
+        </div>
         <div
           style={{
             fontSize: 12,

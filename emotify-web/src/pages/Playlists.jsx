@@ -97,6 +97,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
                       <div className="song-title" style={{ color: active ? '#1DB954' : undefined }}>{song.title}</div>
                       <div className="song-artist">{song.artist}</div>
                     </div>
+                    {song.album && <div className="song-album">{song.album}</div>}
                     <div
                       style={{ display:'flex', alignItems:'center', gap:6, flexShrink:0 }}
                       onClick={e => e.stopPropagation()}

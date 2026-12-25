@@ -44,11 +44,9 @@ function Profile({ navigate, logout }) {
         <button className="icon-btn" onClick={logout}>↪</button>
       </div>
 
+      <div className="profile-container">
       {/* Profile header */}
-      <div style={{
-        padding:'24px 24px 0',
-        background:'linear-gradient(180deg, #1a1a1a 0%, #000 100%)',
-      }}>
+      <div className="profile-header">
         <div style={{ display:'flex', alignItems:'center', gap:16, marginBottom:20 }}>
           <div style={{
             width:64, height:64, borderRadius:'50%',
@@ -101,7 +99,7 @@ function Profile({ navigate, logout }) {
       </div>
 
       {/* Tab content */}
-      <div style={{ flex:1, overflowY:'auto', padding:'16px 24px' }}>
+      <div className="profile-content">
 
         {/* Profile tab */}
         {tab === 'profile' && (
@@ -131,56 +129,60 @@ function Profile({ navigate, logout }) {
 
         {/* Analytics tab */}
         {tab === 'analytics' && analytics && (
-          <div>
-            <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
-              Mood Breakdown
+          <div className="profile-analytics-grid">
+            <div>
+              <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+                Mood Breakdown
+              </div>
+
+              {analytics.breakdown.map(function(item, i) {
+                const color = COLORS[item.emotion] || '#1DB954';
+                return (
+                  <div key={i} style={{ marginBottom:16 }}>
+                    <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6 }}>
+                      <div style={{ fontSize:14, fontWeight:500 }}>
+                        {EMOJI[item.emotion]} {item.emotion}
+                      </div>
+                      <div style={{ fontSize:13, color:'#535353' }}>
+                        {item.count} scans · {item.percentage}%
+                      </div>
+                    </div>
+                    <div style={{ height:6, background:'#1a1a1a', borderRadius:3, overflow:'hidden' }}>
+                      <div style={{
+                        height:'100%', width: item.percentage + '%',
+                        background: color, borderRadius:3,
+                        transition:'width 0.6s ease',
+                      }} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
-            {analytics.breakdown.map(function(item, i) {
-              const color = COLORS[item.emotion] || '#1DB954';
-              return (
-                <div key={i} style={{ marginBottom:16 }}>
-                  <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6 }}>
-                    <div style={{ fontSize:14, fontWeight:500 }}>
-                      {EMOJI[item.emotion]} {item.emotion}
+            <div>
+              <div style={{ fontSize:13, color:'#535353', marginBottom:12, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+                Recent Scans
+              </div>
+              {analytics.recentHistory.map(function(item, i) {
+                return (
+                  <div key={i} style={{
+                    display:'flex', alignItems:'center', gap:12,
+                    padding:'10px 0', borderBottom:'1px solid #1a1a1a',
+                  }}>
+                    <div style={{ fontSize:24 }}>{EMOJI[item.emotion] || '🎵'}</div>
+                    <div>
+                      <div style={{ fontWeight:600, textTransform:'capitalize' }}>{item.emotion}</div>
+                      <div style={{ fontSize:12, color:'#535353' }}>
+                        {((item.confidence || 0) * 100).toFixed(1)}% confidence
+                      </div>
                     </div>
-                    <div style={{ fontSize:13, color:'#535353' }}>
-                      {item.count} scans · {item.percentage}%
+                    <div style={{ marginLeft:'auto', fontSize:12, color:'#535353' }}>
+                      {item.detectedAt ? item.detectedAt.substring(0,10) : ''}
                     </div>
                   </div>
-                  <div style={{ height:6, background:'#1a1a1a', borderRadius:3, overflow:'hidden' }}>
-                    <div style={{
-                      height:'100%', width: item.percentage + '%',
-                      background: color, borderRadius:3,
-                      transition:'width 0.6s ease',
-                    }} />
-                  </div>
-                </div>
-              );
-            })}
-
-            <div style={{ fontSize:13, color:'#535353', margin:'24px 0 12px', fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
-              Recent Scans
+                );
+              })}
             </div>
-            {analytics.recentHistory.map(function(item, i) {
-              return (
-                <div key={i} style={{
-                  display:'flex', alignItems:'center', gap:12,
-                  padding:'10px 0', borderBottom:'1px solid #1a1a1a',
-                }}>
-                  <div style={{ fontSize:24 }}>{EMOJI[item.emotion] || '🎵'}</div>
-                  <div>
-                    <div style={{ fontWeight:600, textTransform:'capitalize' }}>{item.emotion}</div>
-                    <div style={{ fontSize:12, color:'#535353' }}>
-                      {((item.confidence || 0) * 100).toFixed(1)}% confidence
-                    </div>
-                  </div>
-                  <div style={{ marginLeft:'auto', fontSize:12, color:'#535353' }}>
-                    {item.detectedAt ? item.detectedAt.substring(0,10) : ''}
-                  </div>
-                </div>
-              );
-            })}
           </div>
         )}
 
@@ -196,29 +198,32 @@ function Profile({ navigate, logout }) {
                   <div className="empty-title">No feedback yet</div>
                   <div className="empty-sub">Like or dislike songs from the result screen</div>
                 </div>
-              : feedback.map(function(f, i) {
+              : <div className="profile-feedback-grid">
+                {feedback.map(function(f, i) {
                   return (
                     <div key={i} style={{
                       display:'flex', alignItems:'center', gap:12,
-                      padding:'12px 0', borderBottom:'1px solid #1a1a1a',
+                      padding:'12px', background:'#121212', borderRadius:8, border:'1px solid #1e1e1e',
                     }}>
                       <div style={{ fontSize:24 }}>{f.liked ? '👍' : '👎'}</div>
-                      <div style={{ flex:1 }}>
-                        <div style={{ fontWeight:600, fontSize:14 }}>{f.songTitle}</div>
-                        <div style={{ fontSize:12, color:'#535353' }}>{f.songArtist}</div>
+                      <div style={{ flex:1, minWidth:0 }}>
+                        <div style={{ fontWeight:600, fontSize:14, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{f.songTitle}</div>
+                        <div style={{ fontSize:12, color:'#535353', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{f.songArtist}</div>
                       </div>
                       <div style={{
                         fontSize:11, color: COLORS[f.emotion] || '#1DB954',
-                        fontWeight:600, textTransform:'capitalize',
+                        fontWeight:600, textTransform:'capitalize', flexShrink:0,
                       }}>
                         {EMOJI[f.emotion]} {f.emotion}
                       </div>
                     </div>
                   );
-                })
+                })}
+                </div>
             }
           </div>
         )}
+      </div>
       </div>
     </div>
   );

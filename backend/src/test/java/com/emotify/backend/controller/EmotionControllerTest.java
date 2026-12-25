@@ -49,8 +49,8 @@ class EmotionControllerTest {
                 "confidence", 0.51,
                 "all_scores", Map.of("happy", 0.49, "neutral", 0.51)
         ));
-        when(recommendService.recommend("happy")).thenReturn(List.of());
-        when(recommendService.recommend("neutral")).thenReturn(List.of());
+        when(recommendService.recommend("happy", "user@example.com", "match", "all")).thenReturn(List.of());
+        when(recommendService.recommend("neutral", "user@example.com", "match", "all")).thenReturn(List.of());
 
         ResponseEntity<?> response = emotionController.detectMulti(
                 Map.of("images", List.of("img1", "img2")), auth);

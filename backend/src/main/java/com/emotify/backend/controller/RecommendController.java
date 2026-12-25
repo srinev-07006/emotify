@@ -17,8 +17,12 @@ public class RecommendController {
     private final UserRepository userRepository;
 
     @GetMapping("/recommend/{emotion}")
-    public ResponseEntity<?> recommend(@PathVariable String emotion) {
-        return ResponseEntity.ok(recommendService.recommend(emotion));
+    public ResponseEntity<?> recommend(@PathVariable String emotion,
+                                       @RequestParam(defaultValue = "match") String mode,
+                                       @RequestParam(defaultValue = "all") String genre,
+                                       Authentication auth) {
+        String email = auth != null ? auth.getName() : null;
+        return ResponseEntity.ok(recommendService.recommend(emotion, email, mode, genre));
     }
 
     @GetMapping("/history")

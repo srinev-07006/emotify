@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import api from "../api";
 
 const EMOJI = {
@@ -11,25 +11,50 @@ const EMOJI = {
   disgust: "🤢",
 };
 
+const GENRES = [
+  { id: "all", label: "All" },
+  { id: "pop", label: "Pop" },
+  { id: "rock", label: "Rock" },
+  { id: "lofi", label: "Lo-Fi" },
+  { id: "indie", label: "Indie" },
+  { id: "hiphop", label: "Hip-Hop" },
+  { id: "electronic", label: "Electronic" },
+];
+
 function isSameTrack(a, b) {
   if (!a || !b) return false;
   if (a.previewUrl && b.previewUrl) return a.previewUrl === b.previewUrl;
   return a.title === b.title && a.artist === b.artist;
 }
 
+function feedbackKey(title, artist, emotion) {
+  return `${(title || "").trim().toLowerCase()}|${(artist || "").trim().toLowerCase()}|${(emotion || "unknown").trim().toLowerCase()}`;
+}
+
 function SongRow({
   song,
   index,
   emotion,
+  initialFeedback,
+  onFeedbackSaved,
   isActive,
   isPlaying,
   onPlayTrack,
   onOpenPlaylistPicker,
 }) {
-  const [feedback, setFeedback] = useState(null);
+  const [feedback, setFeedback] = useState(
+    initialFeedback !== undefined ? initialFeedback : null
+  );
+
+  useEffect(() => {
+    setFeedback(initialFeedback !== undefined ? initialFeedback : null);
+  }, [initialFeedback]);
 
   const submitFeedback = async (liked) => {
     setFeedback(liked);
+    if (onFeedbackSaved) {
+      onFeedbackSaved(song, emotion, liked);
+    }
     try {
       await api.post("/profile/feedback", {
         songTitle: song.title,
@@ -75,6 +100,7 @@ function SongRow({
         </div>
         <div className="song-artist">{song.artist}</div>
       </div>
+      {song.album && <div className="song-album">{song.album}</div>}
       <div
         style={{
           display: "flex",
@@ -93,6 +119,7 @@ function SongRow({
             cursor: "pointer",
             opacity: feedback === true ? 1 : 0.3,
           }}
+          title="Like song"
         >
           👍
         </button>
@@ -105,6 +132,7 @@ function SongRow({
             cursor: "pointer",
             opacity: feedback === false ? 1 : 0.3,
           }}
+          title="Dislike song (won't be recommended again)"
         >
           👎
         </button>
@@ -152,8 +180,49 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   const breakdown = result && result.breakdown ? result.breakdown : null;
   const legacy = result && result.emotion ? result : null;
   const [activeEmotion, setActiveEmotion] = useState(0);
+  const [mode, setMode] = useState((result && result.mode) || "match");
+  const [genre, setGenre] = useState((result && result.genre) || "all");
+  const [customSongs, setCustomSongs] = useState({});
+  const [loadingSongs, setLoadingSongs] = useState(false);
+  const [feedbackMap, setFeedbackMap] = useState({});
   const [playlists, setPlaylists] = useState([]);
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(null);
+
+  useEffect(() => {
+    api
+      .get("/profile/feedback")
+      .then((res) => {
+        const map = {};
+        for (const fb of res.data || []) {
+          map[feedbackKey(fb.songTitle, fb.songArtist, fb.emotion)] = fb.liked;
+        }
+        setFeedbackMap(map);
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleFeedbackSaved = (song, emotion, liked) => {
+    setFeedbackMap((prev) => ({
+      ...prev,
+      [feedbackKey(song.title, song.artist, emotion)]: liked,
+    }));
+  };
+
+  const fetchRecommendations = async (emotion, nextMode, nextGenre) => {
+    setLoadingSongs(true);
+    try {
+      const res = await api.get(
+        `/recommend/${encodeURIComponent(emotion)}?mode=${encodeURIComponent(nextMode)}&genre=${encodeURIComponent(nextGenre)}`
+      );
+      setCustomSongs((prev) => ({
+        ...prev,
+        [emotion]: res.data || [],
+      }));
+    } catch {
+    } finally {
+      setLoadingSongs(false);
+    }
+  };
 
   const loadPlaylists = async () => {
     try {
@@ -179,25 +248,11 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
 
   const PlaylistPicker = () => (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.8)",
-        display: "flex",
-        alignItems: "flex-end",
-        zIndex: 100,
-      }}
+      className="modal-backdrop"
       onClick={() => setShowPlaylistPicker(null)}
     >
       <div
-        style={{
-          background: "#1a1a1a",
-          borderRadius: "16px 16px 0 0",
-          padding: 24,
-          width: "100%",
-          maxWidth: 480,
-          margin: "0 auto",
-        }}
+        className="modal-sheet"
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>
@@ -274,9 +329,61 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
     </div>
   );
 
+  const renderControls = (targetEmotion) => (
+    <div className="rec-controls">
+      <div className="mode-toggle" style={{ justifyContent: "flex-start" }}>
+        <button
+          type="button"
+          className={`mode-pill${mode === "match" ? " mode-pill-active" : ""}`}
+          onClick={() => {
+            setMode("match");
+            fetchRecommendations(targetEmotion, "match", genre);
+          }}
+        >
+          🎯 Match
+        </button>
+        <button
+          type="button"
+          className={`mode-pill${mode === "uplift" ? " mode-pill-active" : ""}`}
+          onClick={() => {
+            setMode("uplift");
+            fetchRecommendations(targetEmotion, "uplift", genre);
+          }}
+        >
+          ☀️ Uplift
+        </button>
+        <button
+          type="button"
+          className="mode-pill"
+          style={{ marginLeft: "auto" }}
+          onClick={() => fetchRecommendations(targetEmotion, mode, genre)}
+          title="Refresh tracks"
+        >
+          ↻ Refresh
+        </button>
+      </div>
+
+      <div className="genre-chips">
+        {GENRES.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            className={`genre-chip${genre === g.id ? " genre-chip-active" : ""}`}
+            onClick={() => {
+              setGenre(g.id);
+              fetchRecommendations(targetEmotion, mode, g.id);
+            }}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   if (breakdown) {
     const current = breakdown[activeEmotion];
-    const songs = current.songs || [];
+    const songs = customSongs[current.emotion] || current.songs || [];
 
     return (
       <div className="result-screen">
@@ -292,92 +399,116 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
           </button>
         </div>
 
-        <div style={{ padding: "16px 24px 8px" }}>
-          <div
-            style={{
-              fontSize: 11,
-              color: "#535353",
-              marginBottom: 10,
-              fontWeight: 600,
-              letterSpacing: "1px",
-              textTransform: "uppercase",
-            }}
-          >
-            Detected over 5 seconds
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {breakdown.map(function (item, i) {
-              const active = i === activeEmotion;
-              return (
-                <button
-                  key={i}
-                  onClick={() => setActiveEmotion(i)}
-                  style={{
-                    padding: "8px 14px",
-                    borderRadius: 500,
-                    border: active ? "2px solid #1DB954" : "2px solid #282828",
-                    background: active ? "#1DB954" : "#1a1a1a",
-                    color: active ? "#000" : "#fff",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                  }}
-                >
-                  {EMOJI[item.emotion] || "🎵"} {item.emotion} {item.percentage}
-                  %
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="emotion-hero">
-          <div className="emotion-avatar">{EMOJI[current.emotion] || "🎵"}</div>
-          <div style={{ flex: 1 }}>
-            <div className="emotion-tag">Selected emotion</div>
-            <div className="emotion-name">{current.emotion}</div>
-            <div className="emotion-conf-text">
-              {current.percentage}% of the time
-            </div>
-            <div className="confidence-bar">
+        <div className="result-layout">
+          <div className="result-sidebar">
+            <div style={{ padding: "16px 24px 8px" }}>
               <div
-                className="confidence-fill"
-                style={{ width: current.percentage + "%" }}
-              />
+                style={{
+                  fontSize: 11,
+                  color: "#535353",
+                  marginBottom: 10,
+                  fontWeight: 600,
+                  letterSpacing: "1px",
+                  textTransform: "uppercase",
+                }}
+              >
+                Detected over 5 seconds
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {breakdown.map(function (item, i) {
+                  const active = i === activeEmotion;
+                  return (
+                    <button
+                      key={i}
+                      onClick={() => {
+                        setActiveEmotion(i);
+                        if (!customSongs[item.emotion] && (mode !== ((result && result.mode) || "match") || genre !== ((result && result.genre) || "all"))) {
+                          fetchRecommendations(item.emotion, mode, genre);
+                        }
+                      }}
+                      style={{
+                        padding: "8px 14px",
+                        borderRadius: 500,
+                        border: active ? "2px solid #1DB954" : "2px solid #282828",
+                        background: active ? "#1DB954" : "#1a1a1a",
+                        color: active ? "#000" : "#fff",
+                        fontWeight: 600,
+                        fontSize: 13,
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                      }}
+                    >
+                      {EMOJI[item.emotion] || "🎵"} {item.emotion} {item.percentage}
+                      %
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="emotion-hero">
+              <div className="emotion-avatar">{EMOJI[current.emotion] || "🎵"}</div>
+              <div style={{ flex: 1 }}>
+                <div className="emotion-tag">
+                  {mode === "uplift" ? "Uplift from" : "Matching"} emotion
+                </div>
+                <div className="emotion-name">{current.emotion}</div>
+                <div className="emotion-conf-text">
+                  {current.percentage}% of the time
+                </div>
+                <div className="confidence-bar">
+                  <div
+                    className="confidence-fill"
+                    style={{ width: current.percentage + "%" }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {renderControls(current.emotion)}
+          </div>
+
+          <div className="result-main">
+            <div className="playlist-header">
+              <div className="playlist-title">
+                {mode === "uplift" ? "Uplifting tracks" : `Songs for ${current.emotion}`}
+              </div>
+              <div className="playlist-count">{songs.length} tracks</div>
+            </div>
+
+            <div className="song-list">
+              {loadingSongs ? (
+                <div className="loading-overlay">
+                  <div className="spinner" />
+                  <div className="loading-text">Curating tracks...</div>
+                </div>
+              ) : songs.length === 0 ? (
+                <div className="empty-state">
+                  <div className="empty-icon">🎵</div>
+                  <div className="empty-title">No songs found</div>
+                </div>
+              ) : (
+                songs.map(function (song, i) {
+                  return (
+                    <SongRow
+                      key={`${current.emotion}-${i}-${song.title}`}
+                      song={song}
+                      index={i}
+                      emotion={current.emotion}
+                      initialFeedback={feedbackMap[feedbackKey(song.title, song.artist, current.emotion)]}
+                      onFeedbackSaved={handleFeedbackSaved}
+                      isActive={isSameTrack(currentTrack, song)}
+                      isPlaying={isPlaying}
+                      onPlayTrack={onPlayTrack}
+                      onOpenPlaylistPicker={openPlaylistPicker}
+                    />
+                  );
+                })
+              )}
             </div>
           </div>
-        </div>
-
-        <div className="playlist-header">
-          <div className="playlist-title">Songs for {current.emotion}</div>
-          <div className="playlist-count">{songs.length} tracks</div>
-        </div>
-
-        <div className="song-list">
-          {songs.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-icon">🎵</div>
-              <div className="empty-title">No songs found</div>
-            </div>
-          ) : (
-            songs.map(function (song, i) {
-              return (
-                <SongRow
-                  key={`${current.emotion}-${i}-${song.title}`}
-                  song={song}
-                  index={i}
-                  emotion={current.emotion}
-                  isActive={isSameTrack(currentTrack, song)}
-                  isPlaying={isPlaying}
-                  onPlayTrack={onPlayTrack}
-                  onOpenPlaylistPicker={openPlaylistPicker}
-                />
-              );
-            })
-          )}
         </div>
 
         {showPlaylistPicker && <PlaylistPicker />}
@@ -388,7 +519,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   // Legacy single emotion fallback
   const emotion = legacy ? legacy.emotion : "unknown";
   const confidence = legacy ? (legacy.confidence * 100).toFixed(1) : 0;
-  const songs = legacy ? legacy.songs || [] : [];
+  const songs = customSongs[emotion] || (legacy ? legacy.songs || [] : []);
 
   return (
     <div className="result-screen">
@@ -404,48 +535,63 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
         </button>
       </div>
 
-      <div className="emotion-hero">
-        <div className="emotion-avatar">{EMOJI[emotion] || "🎵"}</div>
-        <div style={{ flex: 1 }}>
-          <div className="emotion-tag">Detected emotion</div>
-          <div className="emotion-name">{emotion}</div>
-          <div className="emotion-conf-text">{confidence}% confidence</div>
-          <div className="confidence-bar">
-            <div
-              className="confidence-fill"
-              style={{ width: confidence + "%" }}
-            />
+      <div className="result-layout">
+        <div className="result-sidebar">
+          <div className="emotion-hero">
+            <div className="emotion-avatar">{EMOJI[emotion] || "🎵"}</div>
+            <div style={{ flex: 1 }}>
+              <div className="emotion-tag">Detected emotion</div>
+              <div className="emotion-name">{emotion}</div>
+              <div className="emotion-conf-text">{confidence}% confidence</div>
+              <div className="confidence-bar">
+                <div
+                  className="confidence-fill"
+                  style={{ width: confidence + "%" }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {renderControls(emotion)}
+        </div>
+
+        <div className="result-main">
+          <div className="playlist-header">
+            <div className="playlist-title">Songs for you</div>
+            <div className="playlist-count">{songs.length} tracks</div>
+          </div>
+
+          <div className="song-list">
+            {loadingSongs ? (
+              <div className="loading-overlay">
+                <div className="spinner" />
+                <div className="loading-text">Curating tracks...</div>
+              </div>
+            ) : songs.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">🎵</div>
+                <div className="empty-title">No songs found</div>
+              </div>
+            ) : (
+              songs.map(function (song, i) {
+                return (
+                  <SongRow
+                    key={`${emotion}-${i}-${song.title}`}
+                    song={song}
+                    index={i}
+                    emotion={emotion}
+                    initialFeedback={feedbackMap[feedbackKey(song.title, song.artist, emotion)]}
+                    onFeedbackSaved={handleFeedbackSaved}
+                    isActive={isSameTrack(currentTrack, song)}
+                    isPlaying={isPlaying}
+                    onPlayTrack={onPlayTrack}
+                    onOpenPlaylistPicker={openPlaylistPicker}
+                  />
+                );
+              })
+            )}
           </div>
         </div>
-      </div>
-
-      <div className="playlist-header">
-        <div className="playlist-title">Songs for you</div>
-        <div className="playlist-count">{songs.length} tracks</div>
-      </div>
-
-      <div className="song-list">
-        {songs.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-icon">🎵</div>
-            <div className="empty-title">No songs found</div>
-          </div>
-        ) : (
-          songs.map(function (song, i) {
-            return (
-              <SongRow
-                key={`${emotion}-${i}-${song.title}`}
-                song={song}
-                index={i}
-                emotion={emotion}
-                isActive={isSameTrack(currentTrack, song)}
-                isPlaying={isPlaying}
-                onPlayTrack={onPlayTrack}
-                onOpenPlaylistPicker={openPlaylistPicker}
-              />
-            );
-          })
-        )}
       </div>
 
       {showPlaylistPicker && <PlaylistPicker />}

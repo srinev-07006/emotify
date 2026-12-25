@@ -28,10 +28,14 @@ public class EmotionController {
                 return ResponseEntity.badRequest().body(Map.of("error", "image field is required"));
             }
 
+            String mode = body.getOrDefault("mode", "match");
+            String genre = body.getOrDefault("genre", "all");
             String email = auth.getName();
             Map<String, Object> result = new HashMap<>(emotionService.detectEmotion(image, email));
             String emotion = (String) result.get("emotion");
-            result.put("songs", recommendService.recommend(emotion));
+            result.put("songs", recommendService.recommend(emotion, email, mode, genre));
+            result.put("mode", mode);
+            result.put("genre", genre);
             return ResponseEntity.ok(result);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -109,6 +113,9 @@ public class EmotionController {
 
             emotionService.saveHistory(email, dominantEmotion, Math.round(dominantConfidence * 10000.0) / 10000.0);
 
+            String mode = body.get("mode") instanceof String m ? m : "match";
+            String genre = body.get("genre") instanceof String g ? g : "all";
+
             List<Map<String, Object>> breakdown = new ArrayList<>();
             for (Map.Entry<String, Double> entry : sorted) {
                 int pct = (int) Math.round((entry.getValue() / norm) * 100.0);
@@ -118,14 +125,16 @@ public class EmotionController {
                 Map<String, Object> item = new HashMap<>();
                 item.put("emotion", entry.getKey());
                 item.put("percentage", Math.max(pct, 1));
-                item.put("songs", recommendService.recommend(entry.getKey()));
+                item.put("songs", recommendService.recommend(entry.getKey(), email, mode, genre));
                 breakdown.add(item);
             }
 
             return ResponseEntity.ok(Map.of(
                     "breakdown", breakdown,
                     "dominant", dominantEmotion,
-                    "totalFrames", validFrames
+                    "totalFrames", validFrames,
+                    "mode", mode,
+                    "genre", genre
             ));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
