@@ -8,9 +8,9 @@ import java.util.*;
 @RequiredArgsConstructor
 public class RecommendService {
 
-    private final MusicService deezerService;
+    private final MusicService musicService;
 
     public List<Map<String, Object>> recommend(String emotion) {
-        return deezerService.searchTracks(emotion, 20);
+        return musicService.searchTracks(emotion, 20);
     }
 }

@@ -11,7 +11,144 @@ const EMOJI = {
   disgust: "🤢",
 };
 
-function Result({ result, navigate }) {
+function isSameTrack(a, b) {
+  if (!a || !b) return false;
+  if (a.previewUrl && b.previewUrl) return a.previewUrl === b.previewUrl;
+  return a.title === b.title && a.artist === b.artist;
+}
+
+function SongRow({
+  song,
+  index,
+  emotion,
+  isActive,
+  isPlaying,
+  onPlayTrack,
+  onOpenPlaylistPicker,
+}) {
+  const [feedback, setFeedback] = useState(null);
+
+  const submitFeedback = async (liked) => {
+    setFeedback(liked);
+    try {
+      await api.post("/profile/feedback", {
+        songTitle: song.title,
+        songArtist: song.artist,
+        emotion: emotion || "unknown",
+        liked,
+      });
+    } catch {}
+  };
+
+  const canPlay = Boolean(song.previewUrl);
+
+  return (
+    <div
+      className={`song-row${isActive ? " song-row-active" : ""}`}
+      onClick={() => onPlayTrack(song)}
+    >
+      <div className="song-num">
+        {isActive && isPlaying ? "♫" : index + 1}
+      </div>
+      <div className="song-art">
+        {song.albumArt ? (
+          <img
+            src={song.albumArt}
+            alt={song.title}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              borderRadius: 4,
+            }}
+          />
+        ) : (
+          "🎵"
+        )}
+      </div>
+      <div className="song-info">
+        <div
+          className="song-title"
+          style={{ color: isActive ? "#1DB954" : undefined }}
+        >
+          {song.title}
+        </div>
+        <div className="song-artist">{song.artist}</div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          gap: 6,
+          alignItems: "center",
+          flexShrink: 0,
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={() => submitFeedback(true)}
+          style={{
+            background: "none",
+            border: "none",
+            fontSize: 16,
+            cursor: "pointer",
+            opacity: feedback === true ? 1 : 0.3,
+          }}
+        >
+          👍
+        </button>
+        <button
+          onClick={() => submitFeedback(false)}
+          style={{
+            background: "none",
+            border: "none",
+            fontSize: 16,
+            cursor: "pointer",
+            opacity: feedback === false ? 1 : 0.3,
+          }}
+        >
+          👎
+        </button>
+        <button
+          onClick={() => onOpenPlaylistPicker(song)}
+          style={{
+            background: "none",
+            border: "1px solid #282828",
+            borderRadius: 500,
+            color: "#B3B3B3",
+            fontSize: 11,
+            padding: "4px 8px",
+            cursor: "pointer",
+          }}
+          title="Add to playlist"
+        >
+          +
+        </button>
+        {canPlay && (
+          <button
+            className="song-play-btn"
+            onClick={() => onPlayTrack(song)}
+            title={isActive && isPlaying ? "Pause preview" : "Play 30s preview"}
+            aria-label={isActive && isPlaying ? "Pause preview" : "Play preview"}
+          >
+            {isActive && isPlaying ? "⏸" : "▶"}
+          </button>
+        )}
+        {song.spotifyUrl && (
+          <button
+            className="song-ext-btn"
+            onClick={() => window.open(song.spotifyUrl, "_blank")}
+            title="Open full track"
+            aria-label="Open full track"
+          >
+            ↗
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   const breakdown = result && result.breakdown ? result.breakdown : null;
   const legacy = result && result.emotion ? result : null;
   const [activeEmotion, setActiveEmotion] = useState(0);
@@ -35,117 +172,9 @@ function Result({ result, navigate }) {
     }
   };
 
-  const SongRow = ({ song, index, emotion }) => {
-    const [feedback, setFeedback] = useState(null);
-
-    const submitFeedback = async (liked) => {
-      setFeedback(liked);
-      try {
-        await api.post("/profile/feedback", {
-          songTitle: song.title,
-          songArtist: song.artist,
-          emotion: emotion || "unknown",
-          liked,
-        });
-      } catch {}
-    };
-
-    return (
-      <div className="song-row">
-        <div className="song-num">{index + 1}</div>
-        <div
-          className="song-art"
-          onClick={() =>
-            song.spotifyUrl && window.open(song.spotifyUrl, "_blank")
-          }
-          style={{ cursor: song.spotifyUrl ? "pointer" : "default" }}
-        >
-          {song.albumArt ? (
-            <img
-              src={song.albumArt}
-              alt={song.title}
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-                borderRadius: 4,
-              }}
-            />
-          ) : (
-            "🎵"
-          )}
-        </div>
-        <div
-          className="song-info"
-          onClick={() =>
-            song.spotifyUrl && window.open(song.spotifyUrl, "_blank")
-          }
-          style={{ cursor: song.spotifyUrl ? "pointer" : "default" }}
-        >
-          <div className="song-title">{song.title}</div>
-          <div className="song-artist">{song.artist}</div>
-        </div>
-        <div
-          style={{
-            display: "flex",
-            gap: 4,
-            alignItems: "center",
-            flexShrink: 0,
-          }}
-        >
-          <button
-            onClick={() => submitFeedback(true)}
-            style={{
-              background: "none",
-              border: "none",
-              fontSize: 16,
-              cursor: "pointer",
-              opacity: feedback === true ? 1 : 0.3,
-            }}
-          >
-            👍
-          </button>
-          <button
-            onClick={() => submitFeedback(false)}
-            style={{
-              background: "none",
-              border: "none",
-              fontSize: 16,
-              cursor: "pointer",
-              opacity: feedback === false ? 1 : 0.3,
-            }}
-          >
-            👎
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              loadPlaylists();
-              setShowPlaylistPicker(song);
-            }}
-            style={{
-              background: "none",
-              border: "1px solid #282828",
-              borderRadius: 500,
-              color: "#B3B3B3",
-              fontSize: 11,
-              padding: "4px 8px",
-              cursor: "pointer",
-            }}
-          >
-            +
-          </button>
-          {song.spotifyUrl && (
-            <div
-              style={{ color: "#1DB954", fontSize: 16, cursor: "pointer" }}
-              onClick={() => window.open(song.spotifyUrl, "_blank")}
-            >
-              ▶
-            </div>
-          )}
-        </div>
-      </div>
-    );
+  const openPlaylistPicker = (song) => {
+    loadPlaylists();
+    setShowPlaylistPicker(song);
   };
 
   const PlaylistPicker = () => (
@@ -337,10 +366,14 @@ function Result({ result, navigate }) {
             songs.map(function (song, i) {
               return (
                 <SongRow
-                  key={i}
+                  key={`${current.emotion}-${i}-${song.title}`}
                   song={song}
                   index={i}
                   emotion={current.emotion}
+                  isActive={isSameTrack(currentTrack, song)}
+                  isPlaying={isPlaying}
+                  onPlayTrack={onPlayTrack}
+                  onOpenPlaylistPicker={openPlaylistPicker}
                 />
               );
             })
@@ -399,7 +432,18 @@ function Result({ result, navigate }) {
           </div>
         ) : (
           songs.map(function (song, i) {
-            return <SongRow key={i} song={song} index={i} />;
+            return (
+              <SongRow
+                key={`${emotion}-${i}-${song.title}`}
+                song={song}
+                index={i}
+                emotion={emotion}
+                isActive={isSameTrack(currentTrack, song)}
+                isPlaying={isPlaying}
+                onPlayTrack={onPlayTrack}
+                onOpenPlaylistPicker={openPlaylistPicker}
+              />
+            );
           })
         )}
       </div>

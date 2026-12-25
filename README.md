@@ -1,6 +1,6 @@
 # Emotify
 
-Emotify is a full-stack emotion-based music recommendation web application. It captures short webcam scans, detects facial emotions using an AffectNet-trained EfficientNet-B2 ONNX model (`hsemotion-onnx`), recommends matching tracks via the iTunes Search API, and lets users save playlists, track mood history, and rate songs.
+Emotify is a full-stack emotion-based music recommendation web application. It captures short webcam scans, detects facial emotions using an AffectNet-trained EfficientNet-B2 ONNX model (`hsemotion-onnx`), recommends matching tracks via the Deezer API (with iTunes Search API fallback), plays 30-second audio previews directly in the app, and lets users save playlists, track mood history, and rate songs.
 
 ---
 
@@ -11,21 +11,22 @@ React Web App (emotify-web/)  :3000
         │  JWT-authenticated REST requests
         ▼
 Spring Boot API (backend/)    :8080  ──► PostgreSQL (Users, History, Playlists, Feedback)
-        │                            ──► iTunes Search API (Track Recommendations)
+        │                            ──► Deezer Search API / iTunes Search API
         ▼  POST /predict (base64 frame)
 FastAPI + HSEmotion (main.py) :8000
 ```
 
-1. **Frontend (`emotify-web/`)** — React app using `face-api.js` (`TinyFaceDetector`) for real-time face bounding-box tracking and tight cropping over a 5-second, 6-frame webcam scan.
-2. **Backend (`backend/`)** — Spring Boot 3.5 (Java 17) REST API handling JWT authentication, confidence-weighted multi-frame emotion aggregation, PostgreSQL persistence, playlist management, analytics, and iTunes track lookups.
+1. **Frontend (`emotify-web/`)** — React app using `face-api.js` (`TinyFaceDetector`) for real-time face bounding-box tracking and tight cropping over a 5-second, 6-frame webcam scan, plus a built-in mini audio player for 30-second track previews.
+2. **Backend (`backend/`)** — Spring Boot 3.5 (Java 17) REST API handling JWT authentication, confidence-weighted multi-frame emotion aggregation, PostgreSQL persistence, playlist management, analytics, and Deezer/iTunes track lookups.
 3. **ML Service (`main.py`)** — FastAPI + `hsemotion-onnx` (`enet_b2_7`) service with OpenCV face extraction and horizontal-flip test-time augmentation, classifying 7 emotions (`angry`, `disgust`, `fear`, `happy`, `neutral`, `sad`, `surprise`).
 
 ---
 
 ## Features
 
-- **5-Second Multi-Frame Emotion Scan**: Captures 4 webcam frames, crops faces in the browser with `face-api.js`, and computes a percentage mood breakdown (`POST /emotion/detect-multi`).
-- **Mood-Matched Music Recommendations**: Maps detected emotions to curated iTunes Search API queries and returns up to 20 tracks per emotion with album art and track links.
+- **5-Second Multi-Frame Emotion Scan**: Captures 6 webcam frames, crops faces in the browser with `face-api.js`, and computes a percentage mood breakdown (`POST /emotion/detect-multi`).
+- **Mood-Matched Music Recommendations**: Maps detected emotions to Deezer track searches (with automatic iTunes Search API fallback) and returns up to 20 tracks per emotion with album art, 30s audio previews, and track links.
+- **In-App Audio Preview Player**: Play, pause, and scrub 30-second track previews directly inside Emotify from both the results and playlists screens.
 - **Custom Playlists**: Create and delete playlists, add recommended tracks, and remove songs.
 - **Mood History & Analytics**: View scan history, dominant mood, emotion distribution percentages, and recent scans.
 - **Song Feedback**: Like (👍) or dislike (👎) recommended tracks per emotion and review feedback in your profile.

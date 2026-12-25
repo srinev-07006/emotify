@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api';
 
-function Playlists({ navigate }) {
+function isSameTrack(a, b) {
+  if (!a || !b) return false;
+  if (a.previewUrl && b.previewUrl) return a.previewUrl === b.previewUrl;
+  return a.title === b.title && a.artist === b.artist;
+}
+
+function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
   const [playlists, setPlaylists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -72,28 +78,52 @@ function Playlists({ navigate }) {
                 <div className="empty-sub">Add songs from the result screen</div>
               </div>
             : songs.map(function(song, i) {
+                const active = isSameTrack(currentTrack, song);
                 return (
-                  <div className="song-row" key={song.id}
-                    style={{ position: 'relative' }}>
-                    <div className="song-num">{i + 1}</div>
-                    <div className="song-art"
-                      onClick={() => song.songUrl && window.open(song.songUrl, '_blank')}
-                      style={{ cursor: song.songUrl ? 'pointer' : 'default' }}>
+                  <div
+                    className={`song-row${active ? ' song-row-active' : ''}`}
+                    key={song.id}
+                    style={{ position: 'relative' }}
+                    onClick={() => onPlayTrack && onPlayTrack(song)}
+                  >
+                    <div className="song-num">{active && isPlaying ? '♫' : i + 1}</div>
+                    <div className="song-art">
                       {song.albumArt
                         ? <img src={song.albumArt} alt={song.title}
                             style={{ width:'100%', height:'100%', objectFit:'cover', borderRadius:4 }} />
                         : '🎵'}
                     </div>
-                    <div className="song-info"
-                      onClick={() => song.songUrl && window.open(song.songUrl, '_blank')}
-                      style={{ cursor: song.songUrl ? 'pointer' : 'default' }}>
-                      <div className="song-title">{song.title}</div>
+                    <div className="song-info">
+                      <div className="song-title" style={{ color: active ? '#1DB954' : undefined }}>{song.title}</div>
                       <div className="song-artist">{song.artist}</div>
                     </div>
-                    <button onClick={() => removeSong(song.id)}
-                      style={{ background:'none', border:'none', color:'#535353', fontSize:18, cursor:'pointer', padding:'0 4px' }}>
-                      ✕
-                    </button>
+                    <div
+                      style={{ display:'flex', alignItems:'center', gap:6, flexShrink:0 }}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      {song.previewUrl && (
+                        <button
+                          className="song-play-btn"
+                          onClick={() => onPlayTrack && onPlayTrack(song)}
+                          title={active && isPlaying ? 'Pause preview' : 'Play 30s preview'}
+                        >
+                          {active && isPlaying ? '⏸' : '▶'}
+                        </button>
+                      )}
+                      {song.songUrl && (
+                        <button
+                          className="song-ext-btn"
+                          onClick={() => window.open(song.songUrl, '_blank')}
+                          title="Open full track"
+                        >
+                          ↗
+                        </button>
+                      )}
+                      <button onClick={() => removeSong(song.id)}
+                        style={{ background:'none', border:'none', color:'#535353', fontSize:18, cursor:'pointer', padding:'0 4px' }}>
+                        ✕
+                      </button>
+                    </div>
                   </div>
                 );
               })
