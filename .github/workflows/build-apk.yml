@@ -6,6 +6,7 @@ on:
     branches: [ main, master ]
     paths:
       - 'emotify-web/**'
+      - '.github/workflows/build-apk.yml'
 
 jobs:
   build-apk:
@@ -13,17 +14,17 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           cache-dependency-path: emotify-web/package-lock.json
 
       - name: Setup Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -35,7 +36,7 @@ jobs:
           REACT_APP_SUPABASE_URL: ${{ secrets.REACT_APP_SUPABASE_URL }}
           REACT_APP_SUPABASE_ANON_KEY: ${{ secrets.REACT_APP_SUPABASE_ANON_KEY }}
         run: |
-          npm ci
+          npm ci --no-audit --no-fund
           npm run build
           npx cap sync android
 
@@ -43,10 +44,10 @@ jobs:
         working-directory: emotify-web/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload Emotify APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: emotify-android-debug-apk
           path: emotify-web/android/app/build/outputs/apk/debug/app-debug.apk
