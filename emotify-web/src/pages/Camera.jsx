@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from "react";
-import * as faceapi from "face-api.js";
+import * as faceapi from "@vladmandic/face-api/dist/face-api.js";
 import { analyzeFrames, preloadEmotionModel } from "../services/emotionDetector";
 import { recommendTracks } from "../services/musicService";
 import { saveEmotionScan } from "../services/dataService";
