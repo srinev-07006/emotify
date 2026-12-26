@@ -1,4 +1,41 @@
+import { Capacitor } from "@capacitor/core";
 import { supabase, isSupabaseConfigured } from "../supabaseClient";
+
+export const ANDROID_AUTH_REDIRECT_URL = "com.emotify.app://auth-callback";
+
+export function getAuthRedirectUrl() {
+  if (Capacitor.isNativePlatform()) {
+    return ANDROID_AUTH_REDIRECT_URL;
+  }
+  return typeof window !== "undefined" ? window.location.origin : undefined;
+}
+
+export async function handleAuthCallbackUrl(rawUrl) {
+  if (!rawUrl || !supabase) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    const code = parsed.searchParams.get("code");
+    if (code) {
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (!error && data?.session) return true;
+    }
+
+    const hashStr = parsed.hash?.startsWith("#") ? parsed.hash.slice(1) : "";
+    if (hashStr) {
+      const hashParams = new URLSearchParams(hashStr);
+      const accessToken = hashParams.get("access_token");
+      const refreshToken = hashParams.get("refresh_token");
+      if (accessToken && refreshToken) {
+        const { data, error } = await supabase.auth.setSession({
+          access_token: accessToken,
+          refresh_token: refreshToken,
+        });
+        if (!error && data?.session) return true;
+      }
+    }
+  } catch {}
+  return false;
+}
 
 function requireSupabase() {
   if (!isSupabaseConfigured() || !supabase) {
@@ -26,7 +63,10 @@ export async function signUp(name, email, password) {
   const { data, error } = await sb.auth.signUp({
     email: email.trim(),
     password,
-    options: { data: { name: name.trim() } },
+    options: {
+      data: { name: name.trim() },
+      emailRedirectTo: getAuthRedirectUrl(),
+    },
   });
   if (error) throw error;
   return data;

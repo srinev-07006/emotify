@@ -7,7 +7,9 @@ import History from './pages/History';
 import Playlists from './pages/Playlists';
 import Profile from './pages/Profile';
 import AudioPlayerBar from './components/AudioPlayerBar';
-import { getSession, signOut } from './services/dataService';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { getSession, handleAuthCallbackUrl, signOut } from './services/dataService';
 import { supabase } from './supabaseClient';
 import './App.css';
 
@@ -28,20 +30,55 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    getSession().then((session) => {
-      if (active && session) setPage('camera');
-    });
+    let urlListener = null;
 
-    if (!supabase) return () => { active = false; };
+    const initAuth = async () => {
+      if (typeof window !== 'undefined' && window.location?.href) {
+        const handled = await handleAuthCallbackUrl(window.location.href);
+        if (handled && window.history?.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+
+      if (Capacitor.isNativePlatform()) {
+        try {
+          const launch = await CapApp.getLaunchUrl();
+          if (launch?.url) {
+            await handleAuthCallbackUrl(launch.url);
+          }
+          urlListener = await CapApp.addListener('appUrlOpen', async ({ url }) => {
+            if (!active || !url) return;
+            const ok = await handleAuthCallbackUrl(url);
+            if (ok && active) setPage('camera');
+          });
+        } catch {}
+      }
+
+      const session = await getSession();
+      if (active && session) setPage('camera');
+    };
+
+    initAuth();
+
+    if (!supabase) {
+      return () => {
+        active = false;
+        urlListener?.remove();
+      };
+    }
+
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       if (!session) {
         setPage((prev) => (prev === 'register' ? 'register' : 'login'));
+      } else {
+        setPage((prev) => (prev === 'login' || prev === 'register' ? 'camera' : prev));
       }
     });
 
     return () => {
       active = false;
+      urlListener?.remove();
       listener?.subscription?.unsubscribe();
     };
   }, []);
