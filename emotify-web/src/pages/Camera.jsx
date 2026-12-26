@@ -11,6 +11,7 @@ function Camera({ navigate, logout }) {
   const [cameraReady, setCameraReady] = useState(false);
   const [modelsLoaded, setModelsLoaded] = useState(false);
   const [aiReady, setAiReady] = useState(false);
+  const [aiError, setAiError] = useState("");
   const [scanning, setScanning] = useState(false);
   const [countdown, setCountdown] = useState(null);
   const [faceDetected, setFaceDetected] = useState(false);
@@ -28,13 +29,21 @@ function Camera({ navigate, logout }) {
       await faceapi.nets.tinyFaceDetector.loadFromUri(`${base}/models`);
       modelsLoadedRef.current = true;
       setModelsLoaded(true);
-    } catch {
+    } catch (err) {
+      console.warn("Face detector failed to load, using full-frame fallback:", err);
       modelsLoadedRef.current = false;
-      setModelsLoaded(false);
+      setModelsLoaded(true);
     }
     preloadEmotionModel()
-      .then(() => setAiReady(true))
-      .catch(() => setAiReady(false));
+      .then(() => {
+        setAiError("");
+        setAiReady(true);
+      })
+      .catch((err) => {
+        console.error("Emotion ONNX load error:", err);
+        setAiError(err?.message || "Failed to load emotion model");
+        setAiReady(false);
+      });
     startCamera();
   };
 
@@ -222,11 +231,13 @@ function Camera({ navigate, logout }) {
         <div className="camera-label">
           {scanning && countdown !== null
             ? `Scanning... ${countdown}s`
-            : !modelsLoaded || !aiReady
-              ? "Loading on-device AI..."
-              : faceDetected
-                ? "✓ Face detected — tap to scan"
-                : "Position your face in the frame"}
+            : aiError
+              ? `AI error: ${aiError}`
+              : !modelsLoaded || !aiReady
+                ? "Loading on-device AI..."
+                : faceDetected
+                  ? "✓ Face detected — tap to scan"
+                  : "Position your face in the frame"}
         </div>
         <div className="video-frame" style={{ position: "relative" }}>
           <video

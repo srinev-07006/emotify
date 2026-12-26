@@ -32,6 +32,11 @@
       "react-app/jest"
     ]
   },
+  "jest": {
+    "moduleNameMapper": {
+      "^onnxruntime-web/wasm$": "<rootDir>/node_modules/onnxruntime-web/dist/ort.wasm.min.js"
+    }
+  },
   "browserslist": {
     "production": [
       ">0.2%",

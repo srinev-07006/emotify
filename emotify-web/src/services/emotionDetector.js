@@ -1,4 +1,4 @@
-import * as ort from "onnxruntime-web";
+import * as ort from "onnxruntime-web/wasm";
 
 const EMOTIONS = [
   "angry",
@@ -16,17 +16,37 @@ const IMAGENET_STD = [0.229, 0.224, 0.225];
 
 let sessionPromise = null;
 
+async function initSession() {
+  const base = process.env.PUBLIC_URL || "";
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = false;
+
+  const [wasmRes, modelRes] = await Promise.all([
+    fetch(`${base}/ort/ort-wasm-simd-threaded.wasm`),
+    fetch(`${base}/models/enet_b2_7.onnx`),
+  ]);
+
+  if (!wasmRes.ok) {
+    throw new Error(`WASM load failed (${wasmRes.status})`);
+  }
+  if (!modelRes.ok) {
+    throw new Error(`Model load failed (${modelRes.status})`);
+  }
+
+  const [wasmBuffer, modelBuffer] = await Promise.all([
+    wasmRes.arrayBuffer(),
+    modelRes.arrayBuffer(),
+  ]);
+
+  ort.env.wasm.wasmBinary = new Uint8Array(wasmBuffer);
+  return ort.InferenceSession.create(new Uint8Array(modelBuffer), {
+    executionProviders: ["wasm"],
+  });
+}
+
 function getSession() {
   if (!sessionPromise) {
-    const base = process.env.PUBLIC_URL || "";
-    ort.env.wasm.wasmPaths = `${base}/ort/`;
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.proxy = false;
-
-    sessionPromise = ort.InferenceSession.create(
-      `${base}/models/enet_b2_7.onnx`,
-      { executionProviders: ["wasm"] }
-    ).catch((err) => {
+    sessionPromise = initSession().catch((err) => {
       sessionPromise = null;
       throw err;
     });
