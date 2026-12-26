@@ -1,14 +1,16 @@
 import React, { useRef, useEffect, useState } from "react";
 import * as faceapi from "face-api.js";
-import api from "../api";
+import { analyzeFrames, preloadEmotionModel } from "../services/emotionDetector";
+import { recommendTracks } from "../services/musicService";
+import { saveEmotionScan } from "../services/dataService";
 
 function Camera({ navigate, logout }) {
   const videoRef = useRef(null);
-  const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const modelsLoadedRef = useRef(false);
   const [cameraReady, setCameraReady] = useState(false);
   const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [aiReady, setAiReady] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [countdown, setCountdown] = useState(null);
   const [faceDetected, setFaceDetected] = useState(false);
@@ -21,14 +23,18 @@ function Camera({ navigate, logout }) {
   }, []);
 
   const loadModels = async () => {
+    const base = process.env.PUBLIC_URL || "";
     try {
-      await faceapi.nets.tinyFaceDetector.loadFromUri("/models");
+      await faceapi.nets.tinyFaceDetector.loadFromUri(`${base}/models`);
       modelsLoadedRef.current = true;
       setModelsLoaded(true);
     } catch {
       modelsLoadedRef.current = false;
       setModelsLoaded(false);
     }
+    preloadEmotionModel()
+      .then(() => setAiReady(true))
+      .catch(() => setAiReady(false));
     startCamera();
   };
 
@@ -46,7 +52,7 @@ function Camera({ navigate, logout }) {
         };
       }
     } catch {
-      alert("Camera access denied.");
+      alert("Camera access denied. Please enable camera permission.");
     }
   };
 
@@ -87,10 +93,11 @@ function Camera({ navigate, logout }) {
     }, 300);
   };
 
-  const captureFrame = async () => {
-    const canvas = canvasRef.current;
+  const captureFrameCanvas = async () => {
     const video = videoRef.current;
+    const frameCanvas = document.createElement("canvas");
     let faceFound = false;
+
     if (modelsLoadedRef.current) {
       const detection = await faceapi.detectSingleFace(
         video,
@@ -108,23 +115,20 @@ function Camera({ navigate, logout }) {
         const y = Math.max(0, box.y - padY);
         const w = Math.min(video.videoWidth - x, box.width + padX * 2);
         const h = Math.min(video.videoHeight - y, box.height + padY * 2);
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext("2d").drawImage(video, x, y, w, h, 0, 0, w, h);
+        frameCanvas.width = w;
+        frameCanvas.height = h;
+        frameCanvas.getContext("2d").drawImage(video, x, y, w, h, 0, 0, w, h);
       } else {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        canvas.getContext("2d").drawImage(video, 0, 0);
+        frameCanvas.width = video.videoWidth;
+        frameCanvas.height = video.videoHeight;
+        frameCanvas.getContext("2d").drawImage(video, 0, 0);
       }
     } else {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      canvas.getContext("2d").drawImage(video, 0, 0);
+      frameCanvas.width = video.videoWidth;
+      frameCanvas.height = video.videoHeight;
+      frameCanvas.getContext("2d").drawImage(video, 0, 0);
     }
-    return {
-      image: canvas.toDataURL("image/jpeg", 0.95).split(",")[1],
-      faceFound,
-    };
+    return { canvas: frameCanvas, faceFound };
   };
 
   const startScan = async () => {
@@ -136,7 +140,6 @@ function Camera({ navigate, logout }) {
     const INTERVAL = 850;
     const captures = [];
 
-    // Countdown display
     let remaining = 5;
     setCountdown(remaining);
     const countTimer = setInterval(() => {
@@ -145,16 +148,14 @@ function Camera({ navigate, logout }) {
       if (remaining <= 0) clearInterval(countTimer);
     }, 1000);
 
-    // Take 6 captures over ~5 seconds
     for (let i = 0; i < FRAME_COUNT; i++) {
       await new Promise((r) => setTimeout(r, i === 0 ? 0 : INTERVAL));
       try {
-        const frame = await captureFrame();
+        const frame = await captureFrameCanvas();
         captures.push(frame);
       } catch {}
     }
 
-    // Wait for remaining time
     const elapsed = INTERVAL * (FRAME_COUNT - 1);
     if (TOTAL > elapsed) {
       await new Promise((r) => setTimeout(r, TOTAL - elapsed));
@@ -162,26 +163,36 @@ function Camera({ navigate, logout }) {
     clearInterval(countTimer);
     setCountdown(null);
 
-    const faceCaptures = captures.filter((c) => c.faceFound).map((c) => c.image);
-    const imagesToSend =
-      faceCaptures.length > 0 ? faceCaptures : captures.map((c) => c.image);
+    const faceCaptures = captures.filter((c) => c.faceFound).map((c) => c.canvas);
+    const canvasesToAnalyze =
+      faceCaptures.length > 0 ? faceCaptures : captures.map((c) => c.canvas);
 
-    if (imagesToSend.length === 0) {
+    if (canvasesToAnalyze.length === 0) {
       alert("Could not capture frames from camera.");
       setScanning(false);
       return;
     }
 
-    // Send all captures to backend
     try {
-      const res = await api.post("/emotion/detect-multi", {
-        images: imagesToSend,
-        mode,
-      });
+      const analysis = await analyzeFrames(canvasesToAnalyze);
+      saveEmotionScan(analysis.dominant, analysis.dominantConfidence).catch(() => {});
+
+      await Promise.all(
+        analysis.breakdown.map(async (item) => {
+          item.songs = await recommendTracks(item.emotion, mode, "all");
+        })
+      );
+
       stopCamera();
-      navigate("result", res.data);
-    } catch {
-      alert("Detection failed. Make sure Spring Boot and FastAPI are running.");
+      navigate("result", {
+        breakdown: analysis.breakdown,
+        dominant: analysis.dominant,
+        totalFrames: analysis.totalFrames,
+        mode,
+        genre: "all",
+      });
+    } catch (err) {
+      alert(err?.message || "Emotion detection failed. Please try again.");
       setScanning(false);
     }
   };
@@ -211,8 +222,8 @@ function Camera({ navigate, logout }) {
         <div className="camera-label">
           {scanning && countdown !== null
             ? `Scanning... ${countdown}s`
-            : !modelsLoaded
-              ? "Loading face detector..."
+            : !modelsLoaded || !aiReady
+              ? "Loading on-device AI..."
               : faceDetected
                 ? "✓ Face detected — tap to scan"
                 : "Position your face in the frame"}
@@ -278,11 +289,10 @@ function Camera({ navigate, logout }) {
           <div className="corner corner-bl" />
           <div className="corner corner-br" />
         </div>
-        <canvas ref={canvasRef} style={{ display: "none" }} />
         {scanning ? (
           <div className="loading-overlay">
             <div className="spinner" />
-            <div className="loading-text">Analyzing emotions...</div>
+            <div className="loading-text">Analyzing emotions on-device...</div>
           </div>
         ) : (
           <button
@@ -319,7 +329,7 @@ function Camera({ navigate, logout }) {
             padding: "0 24px",
           }}
         >
-          Hold still for 5 seconds — we'll detect your emotion over time
+          Hold still for 5 seconds — runs 100% on-device
         </div>
       </div>
     </div>

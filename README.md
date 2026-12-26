@@ -132,6 +132,26 @@ Open **`http://localhost:3000`** in your browser, allow camera access, register 
 
 ---
 
+## Standalone All-in-One Android APK (Zero Backend Servers)
+
+`emotify-web/` can also run completely standalone (without Spring Boot or Python FastAPI) using:
+- **On-device AI (`onnxruntime-web`)**: Runs `public/models/enet_b2_7.onnx` directly in WebAssembly alongside `face-api.js` (`TinyFaceDetector`).
+- **Supabase Auth & Postgres (`@supabase/supabase-js`)**: Direct authentication and Row-Level Security persistence via [supabase/schema.sql](supabase/schema.sql).
+- **Direct Deezer / iTunes API + Capacitor Android (`@capacitor/android`)**: Uses `CapacitorHttp` on Android to call Deezer directly (falling back to iTunes).
+
+### Setup for Standalone / APK Mode
+1. Run [supabase/schema.sql](supabase/schema.sql) in your **Supabase Dashboard → SQL Editor** to create the RLS-protected tables (`emotify_history`, `emotify_playlists`, `emotify_playlist_songs`, `emotify_song_feedback`).
+2. Copy `emotify-web/.env.example` to `emotify-web/.env.local` and fill in `REACT_APP_SUPABASE_URL` and `REACT_APP_SUPABASE_ANON_KEY`.
+3. Build and sync Capacitor Android:
+   ```powershell
+   cd emotify-web
+   npm run build
+   npx cap sync android
+   ```
+4. Build the `.apk` either locally in **Android Studio** (`emotify-web/android`) or in GitHub Actions via `.github/workflows/build-apk.yml` (add `REACT_APP_SUPABASE_URL` and `REACT_APP_SUPABASE_ANON_KEY` to GitHub Repository Secrets).
+
+---
+
 ## API Overview
 
 ### Python ML Service (`main.py`)

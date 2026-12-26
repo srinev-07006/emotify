@@ -1,5 +1,11 @@
 import React, { useState, useEffect } from "react";
-import api from "../api";
+import {
+  getFeedback,
+  saveFeedback,
+  getPlaylists,
+  addSongToPlaylist,
+} from "../services/dataService";
+import { recommendTracks } from "../services/musicService";
 
 const EMOJI = {
   happy: "😊",
@@ -56,7 +62,7 @@ function SongRow({
       onFeedbackSaved(song, emotion, liked);
     }
     try {
-      await api.post("/profile/feedback", {
+      await saveFeedback({
         songTitle: song.title,
         songArtist: song.artist,
         emotion: emotion || "unknown",
@@ -189,11 +195,10 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(null);
 
   useEffect(() => {
-    api
-      .get("/profile/feedback")
-      .then((res) => {
+    getFeedback()
+      .then((list) => {
         const map = {};
-        for (const fb of res.data || []) {
+        for (const fb of list || []) {
           map[feedbackKey(fb.songTitle, fb.songArtist, fb.emotion)] = fb.liked;
         }
         setFeedbackMap(map);
@@ -211,12 +216,10 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   const fetchRecommendations = async (emotion, nextMode, nextGenre) => {
     setLoadingSongs(true);
     try {
-      const res = await api.get(
-        `/recommend/${encodeURIComponent(emotion)}?mode=${encodeURIComponent(nextMode)}&genre=${encodeURIComponent(nextGenre)}`
-      );
+      const tracks = await recommendTracks(emotion, nextMode, nextGenre);
       setCustomSongs((prev) => ({
         ...prev,
-        [emotion]: res.data || [],
+        [emotion]: tracks || [],
       }));
     } catch {
     } finally {
@@ -226,14 +229,14 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
 
   const loadPlaylists = async () => {
     try {
-      const res = await api.get("/playlists");
-      setPlaylists(res.data);
+      const list = await getPlaylists();
+      setPlaylists(list);
     } catch {}
   };
 
   const addToPlaylist = async (playlistId, song) => {
     try {
-      await api.post(`/playlists/${playlistId}/songs`, song);
+      await addSongToPlaylist(playlistId, song);
       setShowPlaylistPicker(null);
       alert("Added to playlist!");
     } catch {

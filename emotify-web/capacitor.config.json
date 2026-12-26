@@ -1,0 +1,10 @@
+{
+  "appId": "com.emotify.app",
+  "appName": "Emotify",
+  "webDir": "build",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

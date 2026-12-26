@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import api from '../api';
+import {
+  getPlaylists,
+  createPlaylist as createPlaylistRecord,
+  getPlaylistSongs,
+  deletePlaylist as deletePlaylistRecord,
+  removeSongFromPlaylist,
+} from '../services/dataService';
 
 function isSameTrack(a, b) {
   if (!a || !b) return false;
@@ -19,8 +25,8 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
 
   const loadPlaylists = async () => {
     try {
-      const res = await api.get('/playlists');
-      setPlaylists(res.data);
+      const list = await getPlaylists();
+      setPlaylists(list);
     } catch { }
     setLoading(false);
   };
@@ -28,7 +34,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
   const createPlaylist = async () => {
     if (!newName.trim()) return;
     try {
-      await api.post('/playlists', { name: newName });
+      await createPlaylistRecord(newName);
       setNewName(''); setCreating(false);
       loadPlaylists();
     } catch { }
@@ -37,15 +43,15 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
   const openPlaylist = async (playlist) => {
     setSelected(playlist);
     try {
-      const res = await api.get(`/playlists/${playlist.id}/songs`);
-      setSongs(res.data);
+      const list = await getPlaylistSongs(playlist.id);
+      setSongs(list);
     } catch { setSongs([]); }
   };
 
   const deletePlaylist = async (id) => {
     if (!window.confirm('Delete this playlist?')) return;
     try {
-      await api.delete(`/playlists/${id}`);
+      await deletePlaylistRecord(id);
       if (selected && selected.id === id) setSelected(null);
       loadPlaylists();
     } catch { }
@@ -53,7 +59,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
 
   const removeSong = async (songId) => {
     try {
-      await api.delete(`/playlists/songs/${songId}`);
+      await removeSongFromPlaylist(songId);
       setSongs(songs.filter(s => s.id !== songId));
     } catch { }
   };

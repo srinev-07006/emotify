@@ -7,6 +7,8 @@ import History from './pages/History';
 import Playlists from './pages/Playlists';
 import Profile from './pages/Profile';
 import AudioPlayerBar from './components/AudioPlayerBar';
+import { getSession, signOut } from './services/dataService';
+import { supabase } from './supabaseClient';
 import './App.css';
 
 function isSameTrack(a, b) {
@@ -25,7 +27,23 @@ function App() {
   const audioRef = useRef(null);
 
   useEffect(() => {
-    if (localStorage.getItem('token')) setPage('camera');
+    let active = true;
+    getSession().then((session) => {
+      if (active && session) setPage('camera');
+    });
+
+    if (!supabase) return () => { active = false; };
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (!session) {
+        setPage((prev) => (prev === 'register' ? 'register' : 'login'));
+      }
+    });
+
+    return () => {
+      active = false;
+      listener?.subscription?.unsubscribe();
+    };
   }, []);
 
   const navigate = (p, data) => {
@@ -45,9 +63,9 @@ function App() {
     setDuration(0);
   };
 
-  const logout = () => {
+  const logout = async () => {
     stopAudio();
-    localStorage.removeItem('token');
+    await signOut();
     setPage('login');
   };
 

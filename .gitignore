@@ -30,9 +30,6 @@ gitignore
 emotify-web/node_modules/
 emotify-web/build/
 
-# Face API models (downloaded at runtime)
-emotify-web/public/models/
-
 # Python
 __pycache__/
 *.pyc

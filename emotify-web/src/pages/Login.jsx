@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import api from '../api';
+import { signIn } from '../services/dataService';
+import { isSupabaseConfigured } from '../supabaseClient';
 
 function Login({ navigate }) {
   const [email, setEmail] = useState('');
@@ -8,14 +9,16 @@ function Login({ navigate }) {
   const [loading, setLoading] = useState(false);
 
   const login = async () => {
-    setLoading(true); setError('');
+    setLoading(true);
+    setError('');
     try {
-      const res = await api.post('/auth/login', { email, password });
-      localStorage.setItem('token', res.data.token);
+      await signIn(email, password);
       navigate('camera');
-    } catch {
-      setError('Incorrect email or password.');
-    } finally { setLoading(false); }
+    } catch (err) {
+      setError(err?.message || 'Incorrect email or password.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -25,16 +28,31 @@ function Login({ navigate }) {
         <div className="auth-title">Log in to Emotify</div>
       </div>
       <div className="auth-body">
+        {!isSupabaseConfigured() && (
+          <div className="error-msg">
+            Missing Supabase keys. Set REACT_APP_SUPABASE_URL and REACT_APP_SUPABASE_ANON_KEY in .env.local.
+          </div>
+        )}
         <div>
           <label className="input-label">Email address</label>
-          <input className="input" type="email" placeholder="name@example.com"
-            value={email} onChange={e => setEmail(e.target.value)} />
+          <input
+            className="input"
+            type="email"
+            placeholder="name@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
         </div>
         <div>
           <label className="input-label">Password</label>
-          <input className="input" type="password" placeholder="Password"
-            value={password} onChange={e => setPassword(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && login()} />
+          <input
+            className="input"
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && login()}
+          />
         </div>
         {error && <div className="error-msg">{error}</div>}
         <button className="btn-primary" onClick={login} disabled={loading}>

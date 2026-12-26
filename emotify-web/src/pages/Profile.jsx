@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import api from '../api';
+import { getProfileAndAnalytics } from '../services/dataService';
 
 const EMOJI = { happy:'😊', sad:'😢', angry:'😠', neutral:'😐', fear:'😨', surprise:'😲', disgust:'🤢' };
 const COLORS = {
@@ -18,14 +18,10 @@ function Profile({ navigate, logout }) {
 
   const loadData = async () => {
     try {
-      const [p, a, f] = await Promise.all([
-        api.get('/profile'),
-        api.get('/profile/analytics'),
-        api.get('/profile/feedback'),
-      ]);
-      setProfile(p.data);
-      setAnalytics(a.data);
-      setFeedback(f.data);
+      const data = await getProfileAndAnalytics();
+      setProfile(data.profile);
+      setAnalytics(data.analytics);
+      setFeedback(data.feedback);
     } catch { }
     setLoading(false);
   };

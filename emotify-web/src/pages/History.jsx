@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import api from '../api';
+import { getHistory } from '../services/dataService';
 
 const EMOJI = { happy:'😊', sad:'😢', angry:'😠', neutral:'😐', fear:'😨', surprise:'😲', disgust:'🤢' };
 
@@ -8,8 +8,8 @@ function History({ navigate }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get('/history')
-      .then(function(res) { setHistory(res.data); })
+    getHistory()
+      .then(function(list) { setHistory(list); })
       .catch(function() {})
       .finally(function() { setLoading(false); });
   }, []);
