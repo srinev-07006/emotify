@@ -31,7 +31,7 @@ const GENRE_TERMS = {
 };
 
 const TARGET_COUNT = 20;
-const CANDIDATE_POOL_SIZE = 45;
+const CANDIDATE_POOL_SIZE = 50;
 const MAX_PER_ARTIST = 2;
 
 export function buildQuery(emotion, mode = "match", genre = "all") {
@@ -56,113 +56,65 @@ function shuffle(arr) {
   return copy;
 }
 
-async function nativeGetJson(url) {
-  const res = await CapacitorHttp.get({ url });
-  if (typeof res.data === "string") {
-    return JSON.parse(res.data);
-  }
-  return res.data;
+function toHttps(url) {
+  return typeof url === "string" ? url.replace(/^http:\/\//i, "https://") : null;
 }
 
 async function fetchJson(url) {
   if (Capacitor.isNativePlatform()) {
-    return nativeGetJson(url);
+    const res = await CapacitorHttp.get({ url });
+    return typeof res.data === "string" ? JSON.parse(res.data) : res.data;
   }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
-function mapDeezerTrack(item) {
-  const album = item.album || {};
-  return {
-    title: item.title,
-    artist: (item.artist && item.artist.name) || "",
-    album: album.title || null,
-    albumArt: album.cover_medium || album.cover_big || album.cover || null,
-    spotifyUrl: item.link || null,
-    previewUrl: item.preview || null,
-    source: "deezer",
-  };
+export function buildYouTubeMusicUrl(title, artist) {
+  const q = [title, artist].filter(Boolean).join(" ").trim();
+  return q ? `https://music.youtube.com/search?q=${encodeURIComponent(q)}` : null;
+}
+
+export function getExternalTrackUrl(track) {
+  if (!track) return null;
+  const url = track.spotifyUrl || track.songUrl;
+  if (url && !url.includes("music.apple.com")) return url;
+  return buildYouTubeMusicUrl(track.title, track.artist);
 }
 
 function mapItunesTrack(item) {
+  const art = toHttps(item.artworkUrl100);
   return {
     title: item.trackName,
     artist: item.artistName || "",
     album: item.collectionName || null,
-    albumArt: item.artworkUrl100 || null,
-    spotifyUrl: item.trackViewUrl || null,
-    previewUrl: item.previewUrl || null,
+    albumArt: art ? art.replace("100x100bb", "300x300bb") : null,
+    spotifyUrl: buildYouTubeMusicUrl(item.trackName, item.artistName),
+    previewUrl: toHttps(item.previewUrl),
     source: "itunes",
   };
-}
-
-async function searchDeezerCurated(query, limit) {
-  const collected = [];
-  const seen = new Set();
-
-  const addUnique = (track) => {
-    if (!track.title) return;
-    const key = `${track.title}|${track.artist || ""}`.toLowerCase();
-    if (!seen.has(key)) {
-      seen.add(key);
-      collected.push(track);
-    }
-  };
-
-  try {
-    const plUrl = `https://api.deezer.com/search/playlist?q=${encodeURIComponent(query)}&limit=5`;
-    const plResp = await nativeGetJson(plUrl);
-    const playlists = shuffle(plResp.data || []);
-
-    let fetched = 0;
-    for (const pl of playlists) {
-      if (fetched >= 2 || collected.length >= limit) break;
-      if (!pl.id || (typeof pl.nb_tracks === "number" && pl.nb_tracks < 8)) {
-        continue;
-      }
-      const tracksUrl = `https://api.deezer.com/playlist/${pl.id}/tracks?limit=${Math.max(25, limit)}`;
-      const tracksResp = await nativeGetJson(tracksUrl);
-      if (Array.isArray(tracksResp.data) && tracksResp.data.length > 0) {
-        fetched += 1;
-        for (const item of tracksResp.data) {
-          addUnique(mapDeezerTrack(item));
-        }
-      }
-    }
-  } catch {}
-
-  if (collected.length < limit) {
-    const searchUrl = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=${limit}`;
-    const searchResp = await nativeGetJson(searchUrl);
-    for (const item of searchResp.data || []) {
-      addUnique(mapDeezerTrack(item));
-    }
-  }
-
-  return shuffle(collected).slice(0, limit);
 }
 
 async function searchItunesTracks(query, limit) {
   try {
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=${limit}&entity=song`;
     const data = await fetchJson(url);
-    return shuffle((data.results || []).map(mapItunesTrack));
+    const seen = new Set();
+    const tracks = [];
+
+    for (const item of data?.results || []) {
+      if (!item?.trackName) continue;
+      const mapped = mapItunesTrack(item);
+      const key = `${mapped.title}|${mapped.artist}`.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        tracks.push(mapped);
+      }
+    }
+    return shuffle(tracks);
   } catch {
     return [];
   }
-}
-
-async function fetchCandidateTracks(emotion, mode, genre) {
-  const query = buildQuery(emotion, mode, genre);
-  if (Capacitor.isNativePlatform()) {
-    try {
-      const deezer = await searchDeezerCurated(query, CANDIDATE_POOL_SIZE);
-      if (deezer.length > 0) return deezer;
-    } catch {}
-  }
-  return searchItunesTracks(query, CANDIDATE_POOL_SIZE);
 }
 
 function normalize(val) {
@@ -174,7 +126,8 @@ function songKey(title, artist) {
 }
 
 export async function recommendTracks(emotion, mode = "match", genre = "all") {
-  const candidates = await fetchCandidateTracks(emotion, mode, genre);
+  const query = buildQuery(emotion, mode, genre);
+  const candidates = await searchItunesTracks(query, CANDIDATE_POOL_SIZE);
   if (candidates.length === 0) return [];
 
   const dislikedSongs = new Set();

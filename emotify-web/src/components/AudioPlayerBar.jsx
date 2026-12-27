@@ -1,4 +1,5 @@
 import React from "react";
+import { getExternalTrackUrl } from "../services/musicService";
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -12,13 +13,14 @@ function AudioPlayerBar({
   isPlaying,
   currentTime,
   duration,
+  error,
   onTogglePlay,
   onSeek,
   onClose,
 }) {
   if (!track) return null;
 
-  const externalUrl = track.spotifyUrl || track.songUrl;
+  const externalUrl = getExternalTrackUrl(track);
   const pct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
   return (
@@ -46,8 +48,8 @@ function AudioPlayerBar({
 
         <div className="player-info">
           <div className="player-title">{track.title}</div>
-          <div className="player-meta">
-            {track.artist} · {formatTime(currentTime)} / {formatTime(duration || 30)}
+          <div className="player-meta" style={error ? { color: "#ff6b6b" } : undefined}>
+            {error || `${track.artist} · ${formatTime(currentTime)} / ${formatTime(duration || 30)}`}
           </div>
         </div>
 
@@ -63,8 +65,8 @@ function AudioPlayerBar({
             <button
               className="player-ext-btn"
               onClick={() => window.open(externalUrl, "_blank")}
-              title="Open full track"
-              aria-label="Open full track"
+              title="Open in YouTube Music"
+              aria-label="Open in YouTube Music"
             >
               ↗
             </button>

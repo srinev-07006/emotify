@@ -5,7 +5,7 @@ import {
   getPlaylists,
   addSongToPlaylist,
 } from "../services/dataService";
-import { recommendTracks } from "../services/musicService";
+import { recommendTracks, getExternalTrackUrl } from "../services/musicService";
 
 const EMOJI = {
   happy: "😊",
@@ -167,12 +167,12 @@ function SongRow({
             {isActive && isPlaying ? "⏸" : "▶"}
           </button>
         )}
-        {song.spotifyUrl && (
+        {getExternalTrackUrl(song) && (
           <button
             className="song-ext-btn"
-            onClick={() => window.open(song.spotifyUrl, "_blank")}
-            title="Open full track"
-            aria-label="Open full track"
+            onClick={() => window.open(getExternalTrackUrl(song), "_blank")}
+            title="Open in YouTube Music"
+            aria-label="Open in YouTube Music"
           >
             ↗
           </button>

@@ -10,6 +10,7 @@ import AudioPlayerBar from './components/AudioPlayerBar';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { getSession, handleAuthCallbackUrl, signOut } from './services/dataService';
+import { getExternalTrackUrl } from './services/musicService';
 import { supabase } from './supabaseClient';
 import './App.css';
 
@@ -26,6 +27,7 @@ function App() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [audioError, setAudioError] = useState('');
   const audioRef = useRef(null);
 
   useEffect(() => {
@@ -98,6 +100,7 @@ function App() {
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
+    setAudioError('');
   };
 
   const logout = async () => {
@@ -110,7 +113,11 @@ function App() {
     const audio = audioRef.current;
     if (!audio || !currentTrack) return;
     if (audio.paused) {
-      audio.play().catch(() => {});
+      setAudioError('');
+      audio.play().catch((err) => {
+        setIsPlaying(false);
+        setAudioError(err?.message || 'Preview playback failed');
+      });
     } else {
       audio.pause();
     }
@@ -118,8 +125,14 @@ function App() {
 
   const playTrack = (track) => {
     if (!track) return;
-    if (!track.previewUrl) {
-      const extUrl = track.spotifyUrl || track.songUrl;
+    const rawPreview = track.previewUrl;
+    const previewUrl =
+      typeof rawPreview === 'string' && rawPreview.trim()
+        ? rawPreview.replace(/^http:\/\//i, 'https://')
+        : null;
+
+    if (!previewUrl) {
+      const extUrl = getExternalTrackUrl(track);
       if (extUrl) window.open(extUrl, '_blank');
       return;
     }
@@ -129,14 +142,20 @@ function App() {
       return;
     }
 
-    setCurrentTrack(track);
+    const normalizedTrack = { ...track, previewUrl };
+    setCurrentTrack(normalizedTrack);
     setCurrentTime(0);
     setDuration(30);
+    setAudioError('');
     const audio = audioRef.current;
     if (audio) {
-      audio.src = track.previewUrl;
-      audio.currentTime = 0;
-      audio.play().catch(() => setIsPlaying(false));
+      audio.pause();
+      audio.src = previewUrl;
+      audio.load();
+      audio.play().catch((err) => {
+        setIsPlaying(false);
+        setAudioError(err?.message || 'Tap ▶ to play preview');
+      });
     }
   };
 
@@ -174,17 +193,25 @@ function App() {
 
       <audio
         ref={audioRef}
+        preload="auto"
+        playsInline
         onTimeUpdate={() => audioRef.current && setCurrentTime(audioRef.current.currentTime)}
         onLoadedMetadata={() =>
           audioRef.current && setDuration(audioRef.current.duration || 30)
         }
-        onPlay={() => setIsPlaying(true)}
+        onPlay={() => {
+          setAudioError('');
+          setIsPlaying(true);
+        }}
         onPause={() => setIsPlaying(false)}
         onEnded={() => {
           setIsPlaying(false);
           setCurrentTime(0);
         }}
-        onError={() => setIsPlaying(false)}
+        onError={() => {
+          setIsPlaying(false);
+          setAudioError('Preview unavailable in this region — tap ↗ to open');
+        }}
       />
 
       <AudioPlayerBar
@@ -192,6 +219,7 @@ function App() {
         isPlaying={isPlaying}
         currentTime={currentTime}
         duration={duration}
+        error={audioError}
         onTogglePlay={togglePlay}
         onSeek={seekAudio}
         onClose={stopAudio}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { getExternalTrackUrl } from '../services/musicService';
 import {
   getPlaylists,
   createPlaylist as createPlaylistRecord,
@@ -117,11 +118,11 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
                           {active && isPlaying ? '⏸' : '▶'}
                         </button>
                       )}
-                      {song.songUrl && (
+                      {getExternalTrackUrl(song) && (
                         <button
                           className="song-ext-btn"
-                          onClick={() => window.open(song.songUrl, '_blank')}
-                          title="Open full track"
+                          onClick={() => window.open(getExternalTrackUrl(song), '_blank')}
+                          title="Open in YouTube Music"
                         >
                           ↗
                         </button>
