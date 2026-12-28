@@ -21,6 +21,26 @@ const UPLIFT_QUERIES = {
   disgust: ["fresh upbeat indie pop", "clean acoustic chill", "feel good classics"],
 };
 
+const SHORT_MATCH_MOOD = {
+  happy: "happy",
+  sad: "sad",
+  angry: "rock",
+  neutral: "chill",
+  fear: "ambient",
+  surprise: "dance",
+  disgust: "indie",
+};
+
+const SHORT_UPLIFT_MOOD = {
+  happy: "happy",
+  sad: "happy",
+  angry: "chill",
+  neutral: "upbeat",
+  fear: "calm",
+  surprise: "dance",
+  disgust: "upbeat",
+};
+
 const GENRE_TERMS = {
   pop: "pop",
   rock: "rock",
@@ -30,17 +50,73 @@ const GENRE_TERMS = {
   electronic: "electronic",
 };
 
+export const GENRES = [
+  { id: "all", label: "All" },
+  { id: "pop", label: "Pop" },
+  { id: "rock", label: "Rock" },
+  { id: "lofi", label: "Lo-Fi" },
+  { id: "indie", label: "Indie" },
+  { id: "hiphop", label: "Hip-Hop" },
+  { id: "electronic", label: "Electronic" },
+];
+
+export const LANGUAGES = [
+  { id: "all", label: "All Languages" },
+  { id: "english", label: "English" },
+  { id: "hindi", label: "Hindi" },
+  { id: "punjabi", label: "Punjabi" },
+  { id: "tamil", label: "Tamil" },
+  { id: "telugu", label: "Telugu" },
+  { id: "spanish", label: "Spanish" },
+  { id: "korean", label: "Korean" },
+  { id: "japanese", label: "Japanese" },
+];
+
+const LANGUAGE_CONFIG = {
+  english: { country: "US", term: "" },
+  hindi: { country: "IN", term: "hindi" },
+  punjabi: { country: "IN", term: "punjabi" },
+  tamil: { country: "IN", term: "tamil" },
+  telugu: { country: "IN", term: "telugu" },
+  spanish: { country: "ES", term: "spanish" },
+  korean: { country: "KR", term: "kpop" },
+  japanese: { country: "JP", term: "jpop" },
+};
+
 const TARGET_COUNT = 20;
 const CANDIDATE_POOL_SIZE = 50;
 const MAX_PER_ARTIST = 2;
 
-export function buildQuery(emotion, mode = "match", genre = "all") {
+export function getItunesCountry(language = "all") {
+  const cfg = LANGUAGE_CONFIG[(language || "").trim().toLowerCase()];
+  return cfg ? cfg.country : "";
+}
+
+export function buildQuery(
+  emotion,
+  mode = "match",
+  genre = "all",
+  language = "all"
+) {
   const normEmotion = (emotion || "").trim().toLowerCase();
+  const normLang = (language || "all").trim().toLowerCase();
+  const langCfg = LANGUAGE_CONFIG[normLang];
+  const genreTerm = GENRE_TERMS[(genre || "").trim().toLowerCase()];
+
+  if (langCfg && langCfg.term) {
+    const shortPool = mode === "uplift" ? SHORT_UPLIFT_MOOD : SHORT_MATCH_MOOD;
+    const moodWord = shortPool[normEmotion] || "hits";
+    const parts = [langCfg.term, moodWord];
+    if (genreTerm && !parts.includes(genreTerm)) {
+      parts.push(genreTerm);
+    }
+    return parts.join(" ");
+  }
+
   const pool = mode === "uplift" ? UPLIFT_QUERIES : MATCH_QUERIES;
   const variants = pool[normEmotion] || ["popular music"];
   const base = variants[Math.floor(Math.random() * variants.length)];
 
-  const genreTerm = GENRE_TERMS[(genre || "").trim().toLowerCase()];
   if (genreTerm && !base.toLowerCase().includes(genreTerm)) {
     return `${base} ${genreTerm}`;
   }
@@ -95,9 +171,12 @@ function mapItunesTrack(item) {
   };
 }
 
-async function searchItunesTracks(query, limit) {
+async function searchItunesTracks(query, limit, country = "") {
   try {
-    const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=${limit}&entity=song`;
+    let url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=${limit}&entity=song`;
+    if (country) {
+      url += `&country=${encodeURIComponent(country)}`;
+    }
     const data = await fetchJson(url);
     const seen = new Set();
     const tracks = [];
@@ -125,9 +204,25 @@ function songKey(title, artist) {
   return `${normalize(title)}|${normalize(artist)}`;
 }
 
-export async function recommendTracks(emotion, mode = "match", genre = "all") {
-  const query = buildQuery(emotion, mode, genre);
-  const candidates = await searchItunesTracks(query, CANDIDATE_POOL_SIZE);
+export async function recommendTracks(
+  emotion,
+  mode = "match",
+  genre = "all",
+  language = "all"
+) {
+  const country = getItunesCountry(language);
+  const query = buildQuery(emotion, mode, genre, language);
+  let candidates = await searchItunesTracks(query, CANDIDATE_POOL_SIZE, country);
+
+  // If a narrow genre + language combo returned nothing, retry without genre
+  if (candidates.length === 0 && genre !== "all") {
+    const fallbackQuery = buildQuery(emotion, mode, "all", language);
+    candidates = await searchItunesTracks(
+      fallbackQuery,
+      CANDIDATE_POOL_SIZE,
+      country
+    );
+  }
   if (candidates.length === 0) return [];
 
   const dislikedSongs = new Set();

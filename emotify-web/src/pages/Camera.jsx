@@ -1,8 +1,13 @@
 import React, { useRef, useEffect, useState } from "react";
 import * as faceapi from "@vladmandic/face-api/dist/face-api.js";
 import { analyzeFrames, preloadEmotionModel } from "../services/emotionDetector";
-import { recommendTracks } from "../services/musicService";
-import { saveEmotionScan } from "../services/dataService";
+import { recommendTracks, LANGUAGES } from "../services/musicService";
+import {
+  saveEmotionScan,
+  getPreferences,
+  saveLocalPreferences,
+  getLastResult,
+} from "../services/dataService";
 
 function Camera({ navigate, logout }) {
   const videoRef = useRef(null);
@@ -15,7 +20,9 @@ function Camera({ navigate, logout }) {
   const [scanning, setScanning] = useState(false);
   const [countdown, setCountdown] = useState(null);
   const [faceDetected, setFaceDetected] = useState(false);
-  const [mode, setMode] = useState("match");
+  const [mode, setMode] = useState(() => getPreferences().mode);
+  const [language, setLanguage] = useState(() => getPreferences().language);
+  const [lastResult] = useState(() => getLastResult());
   const detectionInterval = useRef(null);
 
   useEffect(() => {
@@ -98,7 +105,7 @@ function Camera({ navigate, logout }) {
             ctx.strokeRect(box.x, box.y, box.width, box.height);
           }
         }
-      } catch {}
+      } catch { }
     }, 300);
   };
 
@@ -162,7 +169,7 @@ function Camera({ navigate, logout }) {
       try {
         const frame = await captureFrameCanvas();
         captures.push(frame);
-      } catch {}
+      } catch { }
     }
 
     const elapsed = INTERVAL * (FRAME_COUNT - 1);
@@ -184,11 +191,12 @@ function Camera({ navigate, logout }) {
 
     try {
       const analysis = await analyzeFrames(canvasesToAnalyze);
-      saveEmotionScan(analysis.dominant, analysis.dominantConfidence).catch(() => {});
+      saveEmotionScan(analysis.dominant, analysis.dominantConfidence).catch(() => { });
+      const defaultGenre = getPreferences().genre || "all";
 
       await Promise.all(
         analysis.breakdown.map(async (item) => {
-          item.songs = await recommendTracks(item.emotion, mode, "all");
+          item.songs = await recommendTracks(item.emotion, mode, defaultGenre, language);
         })
       );
 
@@ -198,7 +206,8 @@ function Camera({ navigate, logout }) {
         dominant: analysis.dominant,
         totalFrames: analysis.totalFrames,
         mode,
-        genre: "all",
+        genre: defaultGenre,
+        language,
       });
     } catch (err) {
       alert(err?.message || "Emotion detection failed. Please try again.");
@@ -318,7 +327,10 @@ function Camera({ navigate, logout }) {
           <button
             type="button"
             className={`mode-pill${mode === "match" ? " mode-pill-active" : ""}`}
-            onClick={() => setMode("match")}
+            onClick={() => {
+              setMode("match");
+              saveLocalPreferences({ mode: "match" });
+            }}
             disabled={scanning}
           >
             🎯 Match Mood
@@ -326,11 +338,31 @@ function Camera({ navigate, logout }) {
           <button
             type="button"
             className={`mode-pill${mode === "uplift" ? " mode-pill-active" : ""}`}
-            onClick={() => setMode("uplift")}
+            onClick={() => {
+              setMode("uplift");
+              saveLocalPreferences({ mode: "uplift" });
+            }}
             disabled={scanning}
           >
             ☀️ Lift Mood
           </button>
+          <select
+            className="lang-select"
+            aria-label="Song language"
+            value={language}
+            disabled={scanning}
+            onChange={(e) => {
+              const next = e.target.value;
+              setLanguage(next);
+              saveLocalPreferences({ language: next });
+            }}
+          >
+            {LANGUAGES.map((l) => (
+              <option key={l.id} value={l.id}>
+                🌐 {l.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div
           style={{
@@ -340,8 +372,20 @@ function Camera({ navigate, logout }) {
             padding: "0 24px",
           }}
         >
-          Hold still for 5 seconds — runs 100% on-device
+          Hold still for 5 seconds
         </div>
+        {lastResult && !scanning && (
+          <button
+            type="button"
+            className="text-link-btn"
+            onClick={() => {
+              stopCamera();
+              navigate("result", lastResult);
+            }}
+          >
+            View Last Scan ({lastResult.dominant}) →
+          </button>
+        )}
       </div>
     </div>
   );

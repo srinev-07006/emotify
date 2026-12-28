@@ -19,9 +19,11 @@ Emotify App (emotify-web/ — React + Capacitor Android)
 ## Features
 
 - **On-Device Multi-Frame Emotion Scan**: Captures 6 frames over 5 seconds, tightly crops faces in the browser, runs `enet_b2_7.onnx` with horizontal-flip test-time augmentation, and computes a confidence-weighted emotion breakdown (`angry`, `disgust`, `fear`, `happy`, `neutral`, `sad`, `surprise`).
-- **Match vs. Uplift Modes & Genre Filters**: Choose between matching your mood or lifting it, filter by genre (`Pop`, `Rock`, `Lo-Fi`, `Indie`, `Hip-Hop`, `Electronic`), and refresh tracks anytime without re-scanning.
+- **Match vs. Uplift Modes, Genre & Language Filters**: Choose between matching your mood or lifting it, filter by genre (`Pop`, `Rock`, `Lo-Fi`, `Indie`, `Hip-Hop`, `Electronic`) and language (`English`, `Hindi`, `Punjabi`, `Tamil`, `Telugu`, `Spanish`, `Korean`, `Japanese`), and refresh tracks anytime without re-scanning.
 - **Personalized Recommendations**: Filters out tracks you've disliked (`👎`), boosts artists you've liked (`👍`) or saved to playlists, prioritizes playable previews, and caps results to max 2 tracks per artist.
 - **In-App 30s Audio Preview Player**: Play, pause, and scrub 30-second previews directly inside Emotify across Results and Playlists.
+- **Account Settings, Password Reset & Synced Defaults**: Reset forgotten passwords via email/deep link, update your display name and password, and sync default mode, genre, and language preferences across devices via Supabase user metadata.
+- **Offline Cache & PWA Installability**: Caches playlists, history, feedback, and your last scan locally for offline viewing, plus a web app manifest and production service worker for browser installation alongside the Capacitor Android APK.
 - **Supabase Auth + Deep Linking**: Email/password login and signup with Row-Level Security and Android deep-link support (`com.emotify.app://auth-callback`).
 
 ---

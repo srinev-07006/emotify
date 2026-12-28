@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { getProfileAndAnalytics } from '../services/dataService';
+import {
+  getProfileAndAnalytics,
+  getPreferences,
+  updateProfile,
+  updatePassword,
+} from '../services/dataService';
+import { GENRES, LANGUAGES } from '../services/musicService';
 
 const EMOJI = { happy:'😊', sad:'😢', angry:'😠', neutral:'😐', fear:'😨', surprise:'😲', disgust:'🤢' };
 const COLORS = {
@@ -14,6 +20,17 @@ function Profile({ navigate, logout }) {
   const [tab, setTab] = useState('profile');
   const [loading, setLoading] = useState(true);
 
+  const [displayName, setDisplayName] = useState('');
+  const [prefMode, setPrefMode] = useState(() => getPreferences().mode);
+  const [prefGenre, setPrefGenre] = useState(() => getPreferences().genre);
+  const [prefLanguage, setPrefLanguage] = useState(() => getPreferences().language);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [settingsMsg, setSettingsMsg] = useState({ type: '', text: '' });
+  const [passwordMsg, setPasswordMsg] = useState({ type: '', text: '' });
+
   useEffect(() => { loadData(); }, []);
 
   const loadData = async () => {
@@ -22,8 +39,64 @@ function Profile({ navigate, logout }) {
       setProfile(data.profile);
       setAnalytics(data.analytics);
       setFeedback(data.feedback);
+      if (data.profile) {
+        setDisplayName(data.profile.name || '');
+        if (data.profile.preferences) {
+          setPrefMode(data.profile.preferences.mode || 'match');
+          setPrefGenre(data.profile.preferences.genre || 'all');
+          setPrefLanguage(data.profile.preferences.language || 'all');
+        }
+      }
     } catch { }
     setLoading(false);
+  };
+
+  const handleSaveSettings = async (e) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    setSettingsMsg({ type: '', text: '' });
+    try {
+      const prefs = { mode: prefMode, genre: prefGenre, language: prefLanguage };
+      const updatedUser = await updateProfile({ name: displayName, preferences: prefs });
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              name: updatedUser?.user_metadata?.name || displayName.trim(),
+              preferences: prefs,
+            }
+          : prev
+      );
+      setSettingsMsg({ type: 'success', text: 'Profile and default preferences saved.' });
+    } catch (err) {
+      setSettingsMsg({ type: 'error', text: err?.message || 'Could not save settings.' });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordMsg({ type: '', text: '' });
+    if (!newPassword || newPassword.length < 6) {
+      setPasswordMsg({ type: 'error', text: 'Password must be at least 6 characters.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'Passwords do not match.' });
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await updatePassword(newPassword);
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordMsg({ type: 'success', text: 'Password updated successfully.' });
+    } catch (err) {
+      setPasswordMsg({ type: 'error', text: err?.message || 'Could not update password.' });
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   if (loading) return (
@@ -99,27 +172,124 @@ function Profile({ navigate, logout }) {
 
         {/* Profile tab */}
         {tab === 'profile' && (
-          <div>
-            <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
-              Account Info
+          <div style={{ display:'flex', flexDirection:'column', gap:24 }}>
+            <div>
+              <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+                Account Info
+              </div>
+              {[
+                { label:'Name', value: profile && profile.name },
+                { label:'Email', value: profile && profile.email },
+                { label:'Member since', value: profile && profile.joinedAt ? profile.joinedAt.substring(0,10) : '-' },
+                { label:'Total scans', value: profile && profile.totalScans },
+                { label:'Dominant emotion', value: profile && (EMOJI[profile.dominantEmotion] + ' ' + profile.dominantEmotion) },
+              ].map(function(item, i) {
+                return (
+                  <div key={i} style={{
+                    display:'flex', justifyContent:'space-between',
+                    padding:'14px 0', borderBottom:'1px solid #1a1a1a',
+                  }}>
+                    <div style={{ fontSize:14, color:'#535353' }}>{item.label}</div>
+                    <div style={{ fontSize:14, fontWeight:500 }}>{item.value}</div>
+                  </div>
+                );
+              })}
             </div>
-            {[
-              { label:'Name', value: profile && profile.name },
-              { label:'Email', value: profile && profile.email },
-              { label:'Member since', value: profile && profile.joinedAt ? profile.joinedAt.substring(0,10) : '-' },
-              { label:'Total scans', value: profile && profile.totalScans },
-              { label:'Dominant emotion', value: profile && (EMOJI[profile.dominantEmotion] + ' ' + profile.dominantEmotion) },
-            ].map(function(item, i) {
-              return (
-                <div key={i} style={{
-                  display:'flex', justifyContent:'space-between',
-                  padding:'14px 0', borderBottom:'1px solid #1a1a1a',
-                }}>
-                  <div style={{ fontSize:14, color:'#535353' }}>{item.label}</div>
-                  <div style={{ fontSize:14, fontWeight:500 }}>{item.value}</div>
+
+            <form className="settings-card" onSubmit={handleSaveSettings}>
+              <div className="settings-card-title">Display Name &amp; Scan Defaults</div>
+              <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+                <div>
+                  <label className="input-label">Display Name</label>
+                  <input
+                    className="input"
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Your name"
+                  />
                 </div>
-              );
-            })}
+                <div className="settings-grid">
+                  <div>
+                    <label className="input-label">Default Mode</label>
+                    <select
+                      className="input"
+                      value={prefMode}
+                      onChange={(e) => setPrefMode(e.target.value)}
+                    >
+                      <option value="match">🎯 Match Mood</option>
+                      <option value="uplift">☀️ Lift Mood</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="input-label">Default Genre</label>
+                    <select
+                      className="input"
+                      value={prefGenre}
+                      onChange={(e) => setPrefGenre(e.target.value)}
+                    >
+                      {GENRES.map((g) => (
+                        <option key={g.id} value={g.id}>{g.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="input-label">Default Language</label>
+                    <select
+                      className="input"
+                      value={prefLanguage}
+                      onChange={(e) => setPrefLanguage(e.target.value)}
+                    >
+                      {LANGUAGES.map((l) => (
+                        <option key={l.id} value={l.id}>{l.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                {settingsMsg.text && (
+                  <div className={settingsMsg.type === 'error' ? 'error-msg' : 'success-msg'}>
+                    {settingsMsg.text}
+                  </div>
+                )}
+                <button className="btn-primary" type="submit" disabled={savingSettings}>
+                  {savingSettings ? 'Saving...' : 'Save Preferences'}
+                </button>
+              </div>
+            </form>
+
+            <form className="settings-card" onSubmit={handleChangePassword}>
+              <div className="settings-card-title">Security</div>
+              <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
+                <div>
+                  <label className="input-label">New Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="At least 6 characters"
+                  />
+                </div>
+                <div>
+                  <label className="input-label">Confirm Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                  />
+                </div>
+                {passwordMsg.text && (
+                  <div className={passwordMsg.type === 'error' ? 'error-msg' : 'success-msg'}>
+                    {passwordMsg.text}
+                  </div>
+                )}
+                <button className="btn-secondary" type="submit" disabled={savingPassword}>
+                  {savingPassword ? 'Updating...' : 'Update Password'}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 

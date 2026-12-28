@@ -1,16 +1,19 @@
 import React, { useState } from 'react';
-import { signIn } from '../services/dataService';
+import { signIn, sendPasswordReset } from '../services/dataService';
 import { isSupabaseConfigured } from '../supabaseClient';
 
 function Login({ navigate }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [forgotMode, setForgotMode] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
 
   const login = async () => {
     setLoading(true);
     setError('');
+    setInfo('');
     try {
       await signIn(email, password);
       navigate('camera');
@@ -21,11 +24,27 @@ function Login({ navigate }) {
     }
   };
 
+  const requestReset = async () => {
+    setLoading(true);
+    setError('');
+    setInfo('');
+    try {
+      await sendPasswordReset(email);
+      setInfo('Password reset email sent. Check your inbox and spam folder.');
+    } catch (err) {
+      setError(err?.message || 'Failed to send password reset email.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="auth-screen">
       <div className="auth-hero">
         <div className="auth-logo-mark">🎵</div>
-        <div className="auth-title">Log in to Emotify</div>
+        <div className="auth-title">
+          {forgotMode ? 'Reset Password' : 'Log in to Emotify'}
+        </div>
       </div>
       <div className="auth-body">
         {!isSupabaseConfigured() && (
@@ -41,27 +60,65 @@ function Login({ navigate }) {
             placeholder="name@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && forgotMode && requestReset()}
           />
         </div>
-        <div>
-          <label className="input-label">Password</label>
-          <input
-            className="input"
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && login()}
-          />
-        </div>
+        {!forgotMode && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <label className="input-label" style={{ marginBottom: 0 }}>Password</label>
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => {
+                  setForgotMode(true);
+                  setError('');
+                  setInfo('');
+                }}
+              >
+                Forgot password?
+              </button>
+            </div>
+            <input
+              className="input"
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && login()}
+            />
+          </div>
+        )}
         {error && <div className="error-msg">{error}</div>}
-        <button className="btn-primary" onClick={login} disabled={loading}>
-          {loading ? 'Logging in...' : 'Log In'}
-        </button>
-        <div className="divider"><span>or</span></div>
-        <button className="btn-secondary" onClick={() => navigate('register')}>
-          Sign up for Emotify
-        </button>
+        {info && <div className="success-msg">{info}</div>}
+        {forgotMode ? (
+          <>
+            <button className="btn-primary" onClick={requestReset} disabled={loading}>
+              {loading ? 'Sending...' : 'Send Reset Link'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                setForgotMode(false);
+                setError('');
+                setInfo('');
+              }}
+            >
+              Back to Log In
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn-primary" onClick={login} disabled={loading}>
+              {loading ? 'Logging in...' : 'Log In'}
+            </button>
+            <div className="divider"><span>or</span></div>
+            <button className="btn-secondary" onClick={() => navigate('register')}>
+              Sign up for Emotify
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

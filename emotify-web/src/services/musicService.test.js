@@ -1,4 +1,9 @@
-import { buildQuery, buildYouTubeMusicUrl, getExternalTrackUrl } from './musicService';
+import {
+  buildQuery,
+  getItunesCountry,
+  buildYouTubeMusicUrl,
+  getExternalTrackUrl,
+} from './musicService';
 
 test('buildQuery adds genre term and supports uplift mode', () => {
   const q1 = buildQuery('angry', 'uplift', 'lofi');
@@ -10,6 +15,18 @@ test('buildQuery adds genre term and supports uplift mode', () => {
   const q3 = buildQuery('sad', 'match', 'all');
   expect(typeof q3).toBe('string');
   expect(q3.length).toBeGreaterThan(0);
+});
+
+test('buildQuery and getItunesCountry handle language filtering', () => {
+  expect(getItunesCountry('hindi')).toBe('IN');
+  expect(getItunesCountry('korean')).toBe('KR');
+  expect(getItunesCountry('all')).toBe('');
+
+  const hindiSad = buildQuery('sad', 'match', 'all', 'hindi');
+  expect(hindiSad).toBe('hindi sad');
+
+  const hindiUpliftRock = buildQuery('sad', 'uplift', 'rock', 'hindi');
+  expect(hindiUpliftRock).toBe('hindi happy rock');
 });
 
 test('builds YouTube Music links and upgrades legacy Apple Music links', () => {

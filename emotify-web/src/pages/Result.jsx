@@ -5,7 +5,7 @@ import {
   getPlaylists,
   addSongToPlaylist,
 } from "../services/dataService";
-import { recommendTracks, getExternalTrackUrl } from "../services/musicService";
+import { recommendTracks, getExternalTrackUrl, GENRES, LANGUAGES } from "../services/musicService";
 
 const EMOJI = {
   happy: "😊",
@@ -16,16 +16,6 @@ const EMOJI = {
   surprise: "😲",
   disgust: "🤢",
 };
-
-const GENRES = [
-  { id: "all", label: "All" },
-  { id: "pop", label: "Pop" },
-  { id: "rock", label: "Rock" },
-  { id: "lofi", label: "Lo-Fi" },
-  { id: "indie", label: "Indie" },
-  { id: "hiphop", label: "Hip-Hop" },
-  { id: "electronic", label: "Electronic" },
-];
 
 function isSameTrack(a, b) {
   if (!a || !b) return false;
@@ -188,6 +178,9 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   const [activeEmotion, setActiveEmotion] = useState(0);
   const [mode, setMode] = useState((result && result.mode) || "match");
   const [genre, setGenre] = useState((result && result.genre) || "all");
+  const [language, setLanguage] = useState(
+    (result && result.language) || localStorage.getItem("emotify_language") || "all"
+  );
   const [customSongs, setCustomSongs] = useState({});
   const [loadingSongs, setLoadingSongs] = useState(false);
   const [feedbackMap, setFeedbackMap] = useState({});
@@ -213,10 +206,10 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
     }));
   };
 
-  const fetchRecommendations = async (emotion, nextMode, nextGenre) => {
+  const fetchRecommendations = async (emotion, nextMode, nextGenre, nextLanguage) => {
     setLoadingSongs(true);
     try {
-      const tracks = await recommendTracks(emotion, nextMode, nextGenre);
+      const tracks = await recommendTracks(emotion, nextMode, nextGenre, nextLanguage);
       setCustomSongs((prev) => ({
         ...prev,
         [emotion]: tracks || [],
@@ -340,7 +333,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
           className={`mode-pill${mode === "match" ? " mode-pill-active" : ""}`}
           onClick={() => {
             setMode("match");
-            fetchRecommendations(targetEmotion, "match", genre);
+            fetchRecommendations(targetEmotion, "match", genre, language);
           }}
         >
           🎯 Match
@@ -350,7 +343,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
           className={`mode-pill${mode === "uplift" ? " mode-pill-active" : ""}`}
           onClick={() => {
             setMode("uplift");
-            fetchRecommendations(targetEmotion, "uplift", genre);
+            fetchRecommendations(targetEmotion, "uplift", genre, language);
           }}
         >
           ☀️ Uplift
@@ -359,7 +352,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
           type="button"
           className="mode-pill"
           style={{ marginLeft: "auto" }}
-          onClick={() => fetchRecommendations(targetEmotion, mode, genre)}
+          onClick={() => fetchRecommendations(targetEmotion, mode, genre, language)}
           title="Refresh tracks"
         >
           ↻ Refresh
@@ -374,12 +367,33 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
             className={`genre-chip${genre === g.id ? " genre-chip-active" : ""}`}
             onClick={() => {
               setGenre(g.id);
-              fetchRecommendations(targetEmotion, mode, g.id);
+              fetchRecommendations(targetEmotion, mode, g.id, language);
             }}
           >
             {g.label}
           </button>
         ))}
+      </div>
+
+      <div className="lang-row">
+        <span className="lang-row-label">Language</span>
+        <select
+          className="lang-select"
+          aria-label="Filter songs by language"
+          value={language}
+          onChange={(e) => {
+            const nextLang = e.target.value;
+            setLanguage(nextLang);
+            localStorage.setItem("emotify_language", nextLang);
+            fetchRecommendations(targetEmotion, mode, genre, nextLang);
+          }}
+        >
+          {LANGUAGES.map((l) => (
+            <option key={l.id} value={l.id}>
+              🌐 {l.label}
+            </option>
+          ))}
+        </select>
       </div>
     </div>
   );
@@ -425,8 +439,13 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
                       key={i}
                       onClick={() => {
                         setActiveEmotion(i);
-                        if (!customSongs[item.emotion] && (mode !== ((result && result.mode) || "match") || genre !== ((result && result.genre) || "all"))) {
-                          fetchRecommendations(item.emotion, mode, genre);
+                        if (
+                          !customSongs[item.emotion] &&
+                          (mode !== ((result && result.mode) || "match") ||
+                            genre !== ((result && result.genre) || "all") ||
+                            language !== ((result && result.language) || "all"))
+                        ) {
+                          fetchRecommendations(item.emotion, mode, genre, language);
                         }
                       }}
                       style={{

@@ -9,7 +9,14 @@ import Profile from './pages/Profile';
 import AudioPlayerBar from './components/AudioPlayerBar';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { getSession, handleAuthCallbackUrl, signOut } from './services/dataService';
+import {
+  getSession,
+  handleAuthCallbackUrl,
+  signOut,
+  syncPreferencesFromUser,
+  saveLastResult,
+  updatePassword,
+} from './services/dataService';
 import { getExternalTrackUrl } from './services/musicService';
 import { supabase } from './supabaseClient';
 import './App.css';
@@ -20,9 +27,79 @@ function isSameTrack(a, b) {
   return a.title === b.title && a.artist === b.artist;
 }
 
+function ResetPasswordScreen({ onDone, onCancel }) {
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSave = async () => {
+    setError('');
+    if (!newPassword || newPassword.length < 6) {
+      setError('Password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await updatePassword(newPassword);
+      onDone();
+    } catch (err) {
+      setError(err?.message || 'Could not update password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-hero">
+        <div className="auth-logo-mark">🔒</div>
+        <div className="auth-title">Set New Password</div>
+      </div>
+      <div className="auth-body">
+        <div>
+          <label className="input-label">New password</label>
+          <input
+            className="input"
+            type="password"
+            placeholder="At least 6 characters"
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="input-label">Confirm password</label>
+          <input
+            className="input"
+            type="password"
+            placeholder="Repeat new password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && handleSave()}
+          />
+        </div>
+        {error && <div className="error-msg">{error}</div>}
+        <button className="btn-primary" onClick={handleSave} disabled={loading}>
+          {loading ? 'Updating...' : 'Save New Password'}
+        </button>
+        <button type="button" className="btn-secondary" onClick={onCancel}>
+          Continue Without Changing
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [page, setPage] = useState('login');
   const [result, setResult] = useState(null);
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -31,13 +108,25 @@ function App() {
   const audioRef = useRef(null);
 
   useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  useEffect(() => {
     let active = true;
     let urlListener = null;
 
     const initAuth = async () => {
+      let callbackOutcome = false;
       if (typeof window !== 'undefined' && window.location?.href) {
-        const handled = await handleAuthCallbackUrl(window.location.href);
-        if (handled && window.history?.replaceState) {
+        callbackOutcome = await handleAuthCallbackUrl(window.location.href);
+        if (callbackOutcome && window.history?.replaceState) {
           window.history.replaceState({}, document.title, window.location.pathname);
         }
       }
@@ -46,18 +135,31 @@ function App() {
         try {
           const launch = await CapApp.getLaunchUrl();
           if (launch?.url) {
-            await handleAuthCallbackUrl(launch.url);
+            const launchOutcome = await handleAuthCallbackUrl(launch.url);
+            if (launchOutcome) callbackOutcome = launchOutcome;
           }
           urlListener = await CapApp.addListener('appUrlOpen', async ({ url }) => {
             if (!active || !url) return;
             const ok = await handleAuthCallbackUrl(url);
-            if (ok && active) setPage('camera');
+            if (ok === 'recovery' && active) {
+              setPage('reset-password');
+            } else if (ok && active) {
+              setPage('camera');
+            }
           });
         } catch {}
       }
 
+      if (active && callbackOutcome === 'recovery') {
+        setPage('reset-password');
+        return;
+      }
+
       const session = await getSession();
-      if (active && session) setPage('camera');
+      if (active && session) {
+        syncPreferencesFromUser(session.user);
+        setPage((prev) => (prev === 'reset-password' ? prev : 'camera'));
+      }
     };
 
     initAuth();
@@ -69,11 +171,16 @@ function App() {
       };
     }
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setPage('reset-password');
+        return;
+      }
       if (!session) {
         setPage((prev) => (prev === 'register' ? 'register' : 'login'));
       } else {
+        syncPreferencesFromUser(session.user);
         setPage((prev) => (prev === 'login' || prev === 'register' ? 'camera' : prev));
       }
     });
@@ -86,7 +193,10 @@ function App() {
   }, []);
 
   const navigate = (p, data) => {
-    if (data) setResult(data);
+    if (data) {
+      setResult(data);
+      if (p === 'result') saveLastResult(data);
+    }
     setPage(p);
   };
 
@@ -168,8 +278,19 @@ function App() {
 
   return (
     <div className="app">
+      {!isOnline && (
+        <div className="offline-banner" role="status">
+          Offline mode — showing cached playlists & history
+        </div>
+      )}
       {page === 'login' && <Login navigate={navigate} />}
       {page === 'register' && <Register navigate={navigate} />}
+      {page === 'reset-password' && (
+        <ResetPasswordScreen
+          onDone={() => setPage('camera')}
+          onCancel={() => setPage('camera')}
+        />
+      )}
       {page === 'camera' && <Camera navigate={navigate} logout={logout} />}
       {page === 'result' && (
         <Result
