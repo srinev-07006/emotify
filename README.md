@@ -9,7 +9,7 @@ Emotify is an all-in-one emotion-based music recommendation app for **Web** and 
 ```text
 Emotify App (emotify-web/ — React + Capacitor Android)
   ├── Face Cropping       ──► @vladmandic/face-api (TinyFaceDetector)
-  ├── Emotion AI          ──► onnxruntime-web (enet_b2_7.onnx, 7 emotions, on-device)
+  ├── Emotion AI          ──► Native Java onnxruntime-android on APK / onnxruntime-web WASM on Web (enet_b2_7.onnx, 7 emotions)
   ├── Music Search        ──► iTunes Search API (30s previews) + YouTube Music (full tracks)
   └── Auth & Persistence  ──► Supabase Auth + Postgres RLS (emotify_* tables)
 ```

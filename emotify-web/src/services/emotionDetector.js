@@ -1,4 +1,7 @@
 import * as ort from "onnxruntime-web/wasm";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+const NativeEmotionDetector = registerPlugin("EmotionDetector");
 
 const EMOTIONS = [
   "angry",
@@ -15,6 +18,27 @@ const IMAGENET_MEAN = [0.485, 0.456, 0.406];
 const IMAGENET_STD = [0.229, 0.224, 0.225];
 
 let sessionPromise = null;
+let nativeReadyPromise = null;
+
+export function isAndroidNativeRuntime() {
+  return (
+    typeof Capacitor !== "undefined" &&
+    typeof Capacitor.isNativePlatform === "function" &&
+    Capacitor.isNativePlatform() &&
+    typeof Capacitor.getPlatform === "function" &&
+    Capacitor.getPlatform() === "android"
+  );
+}
+
+function preloadNativeEmotionModel() {
+  if (!nativeReadyPromise) {
+    nativeReadyPromise = NativeEmotionDetector.preload().catch((err) => {
+      nativeReadyPromise = null;
+      throw err;
+    });
+  }
+  return nativeReadyPromise;
+}
 
 async function initSession() {
   const base = process.env.PUBLIC_URL || "";
@@ -54,7 +78,15 @@ function getSession() {
   return sessionPromise;
 }
 
-export function preloadEmotionModel() {
+export async function preloadEmotionModel() {
+  if (isAndroidNativeRuntime()) {
+    try {
+      await preloadNativeEmotionModel();
+      return { engine: "android-java" };
+    } catch (err) {
+      console.warn("Native Android ONNX preload failed, falling back to WASM:", err);
+    }
+  }
   return getSession();
 }
 
@@ -112,6 +144,16 @@ function softmax(logits) {
 }
 
 export async function predictCanvas(sourceCanvas) {
+  if (isAndroidNativeRuntime()) {
+    try {
+      await preloadNativeEmotionModel();
+      const imageBase64 = sourceCanvas.toDataURL("image/jpeg", 0.92);
+      return await NativeEmotionDetector.predictFrame({ imageBase64 });
+    } catch (err) {
+      console.warn("Native Android predictFrame failed, falling back to WASM:", err);
+    }
+  }
+
   const session = await getSession();
   const inputName = session.inputNames[0];
   const outputName = session.outputNames[0];
@@ -147,6 +189,16 @@ export async function predictCanvas(sourceCanvas) {
 }
 
 export async function analyzeFrames(canvases) {
+  if (isAndroidNativeRuntime() && Array.isArray(canvases) && canvases.length > 0) {
+    try {
+      await preloadNativeEmotionModel();
+      const frames = canvases.map((c) => c.toDataURL("image/jpeg", 0.92));
+      return await NativeEmotionDetector.analyzeFrames({ frames });
+    } catch (err) {
+      console.warn("Native Android analyzeFrames failed, falling back to WASM:", err);
+    }
+  }
+
   const weightedScores = {};
   let totalWeight = 0;
   let validFrames = 0;
