@@ -129,7 +129,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
                         </button>
                       )}
                       <button onClick={() => removeSong(song.id)}
-                        style={{ background:'none', border:'none', color:'#535353', fontSize:18, cursor:'pointer', padding:'0 4px' }}>
+                        style={{ background:'none', border:'none', color:'var(--text-muted)', fontSize:18, cursor:'pointer', padding:'0 4px' }}>
                         ✕
                       </button>
                     </div>
@@ -194,7 +194,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
                       <div className="history-conf">{p.songCount} songs</div>
                     </div>
                     <button onClick={e => { e.stopPropagation(); deletePlaylist(p.id); }}
-                      style={{ background:'none', border:'none', color:'#535353', fontSize:16, cursor:'pointer' }}>
+                      style={{ background:'none', border:'none', color:'var(--text-muted)', fontSize:16, cursor:'pointer' }}>
                       🗑
                     </button>
                   </div>

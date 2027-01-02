@@ -14,7 +14,7 @@ const COLORS = {
   neutral:'#95A5A6', fear:'#9B59B6', surprise:'#F39C12', disgust:'#27AE60'
 };
 
-function Profile({ navigate, logout }) {
+function Profile({ navigate, logout, theme = 'dark', onToggleTheme }) {
   const [profile, setProfile] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [feedback, setFeedback] = useState([]);
@@ -111,7 +111,19 @@ function Profile({ navigate, logout }) {
       <div className="topbar">
         <button className="back-btn" onClick={() => navigate('camera')}>‹</button>
         <div className="topbar-logo"><BrandLogo size={24} />emo<span>tify</span></div>
-        <button className="icon-btn" onClick={logout}>↪</button>
+        <div className="topbar-actions">
+          {onToggleTheme && (
+            <button
+              className="icon-btn"
+              onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {theme === 'dark' ? '☀️' : '🌙'}
+            </button>
+          )}
+          <button className="icon-btn" onClick={logout} title="Log out">↪</button>
+        </div>
       </div>
 
       <div className="profile-container">
@@ -128,7 +140,7 @@ function Profile({ navigate, logout }) {
           </div>
           <div>
             <div style={{ fontSize:20, fontWeight:700 }}>{profile && profile.name}</div>
-            <div style={{ fontSize:13, color:'#535353' }}>{profile && profile.email}</div>
+            <div style={{ fontSize:13, color:'var(--text-muted)' }}>{profile && profile.email}</div>
           </div>
         </div>
 
@@ -141,25 +153,25 @@ function Profile({ navigate, logout }) {
           ].map(function(stat, i) {
             return (
               <div key={i} style={{
-                flex:1, background:'#1a1a1a', borderRadius:12,
+                flex:1, background:'var(--surface2)', borderRadius:12,
                 padding:'12px 8px', textAlign:'center',
               }}>
-                <div style={{ fontSize:18, fontWeight:700, color:'#1DB954' }}>{stat.value}</div>
-                <div style={{ fontSize:11, color:'#535353', marginTop:2 }}>{stat.label}</div>
+                <div style={{ fontSize:18, fontWeight:700, color:'var(--green)' }}>{stat.value}</div>
+                <div style={{ fontSize:11, color:'var(--text-muted)', marginTop:2 }}>{stat.label}</div>
               </div>
             );
           })}
         </div>
 
         {/* Tabs */}
-        <div style={{ display:'flex', gap:0, borderBottom:'1px solid #282828' }}>
+        <div style={{ display:'flex', gap:0, borderBottom:'1px solid var(--surface3)' }}>
           {['profile', 'analytics', 'feedback'].map(function(t) {
             return (
               <button key={t} onClick={() => setTab(t)} style={{
                 flex:1, padding:'12px 0',
                 background:'none', border:'none',
-                borderBottom: tab === t ? '2px solid #1DB954' : '2px solid transparent',
-                color: tab === t ? '#fff' : '#535353',
+                borderBottom: tab === t ? '2px solid var(--green)' : '2px solid transparent',
+                color: tab === t ? 'var(--white)' : 'var(--text-muted)',
                 fontWeight:600, fontSize:13, cursor:'pointer',
                 textTransform:'capitalize',
               }}>{t}</button>
@@ -174,8 +186,26 @@ function Profile({ navigate, logout }) {
         {/* Profile tab */}
         {tab === 'profile' && (
           <div style={{ display:'flex', flexDirection:'column', gap:24 }}>
+            {onToggleTheme && (
+              <div className="settings-card" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:12 }}>
+                <div>
+                  <div className="settings-card-title" style={{ marginBottom:4 }}>Appearance</div>
+                  <div style={{ fontSize:13, color:'var(--text-dim)' }}>
+                    Current theme: {theme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="mode-pill mode-pill-active"
+                  onClick={onToggleTheme}
+                >
+                  {theme === 'dark' ? '☀️ Light Mode' : '🌙 Dark Mode'}
+                </button>
+              </div>
+            )}
+
             <div>
-              <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+              <div style={{ fontSize:13, color:'var(--text-muted)', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
                 Account Info
               </div>
               {[
@@ -188,9 +218,9 @@ function Profile({ navigate, logout }) {
                 return (
                   <div key={i} style={{
                     display:'flex', justifyContent:'space-between',
-                    padding:'14px 0', borderBottom:'1px solid #1a1a1a',
+                    padding:'14px 0', borderBottom:'1px solid var(--border-subtle)',
                   }}>
-                    <div style={{ fontSize:14, color:'#535353' }}>{item.label}</div>
+                    <div style={{ fontSize:14, color:'var(--text-muted)' }}>{item.label}</div>
                     <div style={{ fontSize:14, fontWeight:500 }}>{item.value}</div>
                   </div>
                 );
@@ -298,7 +328,7 @@ function Profile({ navigate, logout }) {
         {tab === 'analytics' && analytics && (
           <div className="profile-analytics-grid">
             <div>
-              <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+              <div style={{ fontSize:13, color:'var(--text-muted)', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
                 Mood Breakdown
               </div>
 
@@ -310,11 +340,11 @@ function Profile({ navigate, logout }) {
                       <div style={{ fontSize:14, fontWeight:500 }}>
                         {EMOJI[item.emotion]} {item.emotion}
                       </div>
-                      <div style={{ fontSize:13, color:'#535353' }}>
+                      <div style={{ fontSize:13, color:'var(--text-muted)' }}>
                         {item.count} scans · {item.percentage}%
                       </div>
                     </div>
-                    <div style={{ height:6, background:'#1a1a1a', borderRadius:3, overflow:'hidden' }}>
+                    <div style={{ height:6, background:'var(--surface2)', borderRadius:3, overflow:'hidden' }}>
                       <div style={{
                         height:'100%', width: item.percentage + '%',
                         background: color, borderRadius:3,
@@ -327,23 +357,23 @@ function Profile({ navigate, logout }) {
             </div>
 
             <div>
-              <div style={{ fontSize:13, color:'#535353', marginBottom:12, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+              <div style={{ fontSize:13, color:'var(--text-muted)', marginBottom:12, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
                 Recent Scans
               </div>
               {analytics.recentHistory.map(function(item, i) {
                 return (
                   <div key={i} style={{
                     display:'flex', alignItems:'center', gap:12,
-                    padding:'10px 0', borderBottom:'1px solid #1a1a1a',
+                    padding:'10px 0', borderBottom:'1px solid var(--border-subtle)',
                   }}>
                     <div style={{ fontSize:24 }}>{EMOJI[item.emotion] || '🎵'}</div>
                     <div>
                       <div style={{ fontWeight:600, textTransform:'capitalize' }}>{item.emotion}</div>
-                      <div style={{ fontSize:12, color:'#535353' }}>
+                      <div style={{ fontSize:12, color:'var(--text-muted)' }}>
                         {((item.confidence || 0) * 100).toFixed(1)}% confidence
                       </div>
                     </div>
-                    <div style={{ marginLeft:'auto', fontSize:12, color:'#535353' }}>
+                    <div style={{ marginLeft:'auto', fontSize:12, color:'var(--text-muted)' }}>
                       {item.detectedAt ? item.detectedAt.substring(0,10) : ''}
                     </div>
                   </div>
@@ -356,7 +386,7 @@ function Profile({ navigate, logout }) {
         {/* Feedback tab */}
         {tab === 'feedback' && (
           <div>
-            <div style={{ fontSize:13, color:'#535353', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
+            <div style={{ fontSize:13, color:'var(--text-muted)', marginBottom:16, fontWeight:600, letterSpacing:'1px', textTransform:'uppercase' }}>
               Song Feedback
             </div>
             {feedback.length === 0
@@ -370,12 +400,12 @@ function Profile({ navigate, logout }) {
                   return (
                     <div key={i} style={{
                       display:'flex', alignItems:'center', gap:12,
-                      padding:'12px', background:'#121212', borderRadius:8, border:'1px solid #1e1e1e',
+                      padding:'12px', background:'var(--surface)', borderRadius:8, border:'1px solid var(--border-subtle)',
                     }}>
                       <div style={{ fontSize:24 }}>{f.liked ? '👍' : '👎'}</div>
                       <div style={{ flex:1, minWidth:0 }}>
                         <div style={{ fontWeight:600, fontSize:14, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{f.songTitle}</div>
-                        <div style={{ fontSize:12, color:'#535353', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{f.songArtist}</div>
+                        <div style={{ fontSize:12, color:'var(--text-muted)', whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{f.songArtist}</div>
                       </div>
                       <div style={{
                         fontSize:11, color: COLORS[f.emotion] || '#1DB954',

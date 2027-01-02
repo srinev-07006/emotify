@@ -10,7 +10,7 @@ import {
   getLastResult,
 } from "../services/dataService";
 
-function Camera({ navigate, logout }) {
+function Camera({ navigate, logout, theme = "dark", onToggleTheme }) {
   const videoRef = useRef(null);
   const overlayRef = useRef(null);
   const modelsLoadedRef = useRef(false);
@@ -219,21 +219,32 @@ function Camera({ navigate, logout }) {
   return (
     <div className="camera-screen">
       <div className="topbar">
-        <div className="topbar-logo">
-          <BrandLogo size={24} />
-          emo<span>tify</span>
-        </div>
+        <img
+          src={`${process.env.PUBLIC_URL || ""}/wordmark.png`}
+          alt="Emotify"
+          className="topbar-wordmark"
+        />
         <div className="topbar-actions" style={{ gap: 4 }}>
-          <button className="icon-btn" onClick={() => navigate("profile")}>
+          {onToggleTheme && (
+            <button
+              className="icon-btn"
+              onClick={onToggleTheme}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {theme === "dark" ? "☀️" : "🌙"}
+            </button>
+          )}
+          <button className="icon-btn" onClick={() => navigate("profile")} title="Profile">
             👤
           </button>
-          <button className="icon-btn" onClick={() => navigate("playlists")}>
+          <button className="icon-btn" onClick={() => navigate("playlists")} title="Playlists">
             ♪
           </button>
-          <button className="icon-btn" onClick={() => navigate("history")}>
+          <button className="icon-btn" onClick={() => navigate("history")} title="History">
             ☰
           </button>
-          <button className="icon-btn" onClick={logout}>
+          <button className="icon-btn" onClick={logout} title="Log out">
             ↪
           </button>
         </div>

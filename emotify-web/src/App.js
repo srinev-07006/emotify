@@ -100,6 +100,13 @@ function ResetPasswordScreen({ onDone, onCancel }) {
 function App() {
   const [page, setPage] = useState('login');
   const [result, setResult] = useState(null);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return localStorage.getItem('emotify_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -109,6 +116,17 @@ function App() {
   const [duration, setDuration] = useState(0);
   const [audioError, setAudioError] = useState('');
   const audioRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('emotify_theme', theme);
+    } catch {}
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true);
@@ -294,7 +312,14 @@ function App() {
           onCancel={() => setPage('camera')}
         />
       )}
-      {page === 'camera' && <Camera navigate={navigate} logout={logout} />}
+      {page === 'camera' && (
+        <Camera
+          navigate={navigate}
+          logout={logout}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      )}
       {page === 'result' && (
         <Result
           result={result}
@@ -313,7 +338,14 @@ function App() {
           onPlayTrack={playTrack}
         />
       )}
-      {page === 'profile' && <Profile navigate={navigate} logout={logout} />}
+      {page === 'profile' && (
+        <Profile
+          navigate={navigate}
+          logout={logout}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      )}
 
       <audio
         ref={audioRef}

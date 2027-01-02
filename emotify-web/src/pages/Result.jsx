@@ -4,6 +4,7 @@ import {
   getFeedback,
   saveFeedback,
   getPlaylists,
+  createPlaylist,
   addSongToPlaylist,
 } from "../services/dataService";
 import { recommendTracks, getExternalTrackUrl, GENRES, LANGUAGES } from "../services/musicService";
@@ -137,9 +138,9 @@ function SongRow({
           onClick={() => onOpenPlaylistPicker(song)}
           style={{
             background: "none",
-            border: "1px solid #282828",
+            border: "1px solid var(--surface3)",
             borderRadius: 500,
-            color: "#B3B3B3",
+            color: "var(--text-dim)",
             fontSize: 11,
             padding: "4px 8px",
             cursor: "pointer",
@@ -187,6 +188,9 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
   const [feedbackMap, setFeedbackMap] = useState({});
   const [playlists, setPlaylists] = useState([]);
   const [showPlaylistPicker, setShowPlaylistPicker] = useState(null);
+  const [newPlaylistName, setNewPlaylistName] = useState("");
+  const [creatingPlaylist, setCreatingPlaylist] = useState(false);
+  const [playlistError, setPlaylistError] = useState("");
 
   useEffect(() => {
     getFeedback()
@@ -240,10 +244,31 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
 
   const openPlaylistPicker = (song) => {
     loadPlaylists();
+    setNewPlaylistName("");
+    setPlaylistError("");
     setShowPlaylistPicker(song);
   };
 
-  const PlaylistPicker = () => (
+  const createAndAddToPlaylist = async (e) => {
+    if (e) e.preventDefault();
+    const trimmed = newPlaylistName.trim();
+    if (!trimmed || !showPlaylistPicker || creatingPlaylist) return;
+    setCreatingPlaylist(true);
+    setPlaylistError("");
+    try {
+      const created = await createPlaylist(trimmed);
+      await addSongToPlaylist(created.id, showPlaylistPicker);
+      setNewPlaylistName("");
+      setShowPlaylistPicker(null);
+      alert(`Created "${created.name}" and added song!`);
+    } catch (err) {
+      setPlaylistError(err?.message || "Failed to create playlist");
+    } finally {
+      setCreatingPlaylist(false);
+    }
+  };
+
+  const renderPlaylistPicker = () => (
     <div
       className="modal-backdrop"
       onClick={() => setShowPlaylistPicker(null)}
@@ -255,12 +280,38 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
         <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>
           Add to Playlist
         </div>
-        <div style={{ fontSize: 13, color: "#535353", marginBottom: 16 }}>
+        <div style={{ fontSize: 13, color: "var(--text-muted)", marginBottom: 14 }}>
           {showPlaylistPicker && showPlaylistPicker.title}
         </div>
+        <form
+          onSubmit={createAndAddToPlaylist}
+          style={{ display: "flex", gap: 8, marginBottom: 14 }}
+        >
+          <input
+            className="input"
+            placeholder="New playlist name..."
+            aria-label="New playlist name"
+            value={newPlaylistName}
+            onChange={(e) => setNewPlaylistName(e.target.value)}
+            style={{ flex: 1, padding: "10px 12px", fontSize: 14 }}
+          />
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={creatingPlaylist || !newPlaylistName.trim()}
+            style={{ width: "auto", padding: "10px 14px", marginTop: 0, fontSize: 13 }}
+          >
+            {creatingPlaylist ? "Saving..." : "+ Create"}
+          </button>
+        </form>
+        {playlistError && (
+          <div className="error-msg" style={{ marginBottom: 12 }}>
+            {playlistError}
+          </div>
+        )}
         {playlists.length === 0 ? (
-          <div style={{ color: "#535353", fontSize: 14, marginBottom: 16 }}>
-            No playlists yet. Create one from the playlists screen.
+          <div style={{ color: "var(--text-muted)", fontSize: 13, marginBottom: 12 }}>
+            No playlists yet — type a name above to create one!
           </div>
         ) : (
           playlists.map(function (p) {
@@ -270,7 +321,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
                 onClick={() => addToPlaylist(p.id, showPlaylistPicker)}
                 style={{
                   padding: "12px 0",
-                  borderBottom: "1px solid #282828",
+                  borderBottom: "1px solid var(--surface3)",
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
@@ -282,7 +333,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
                     width: 40,
                     height: 40,
                     borderRadius: 6,
-                    background: "#282828",
+                    background: "var(--surface3)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -307,7 +358,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
                 </div>
                 <div>
                   <div style={{ fontWeight: 600, fontSize: 14 }}>{p.name}</div>
-                  <div style={{ fontSize: 12, color: "#535353" }}>
+                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
                     {p.songCount} songs
                   </div>
                 </div>
@@ -453,9 +504,9 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
                       style={{
                         padding: "8px 14px",
                         borderRadius: 500,
-                        border: active ? "2px solid #1DB954" : "2px solid #282828",
-                        background: active ? "#1DB954" : "#1a1a1a",
-                        color: active ? "#000" : "#fff",
+                        border: active ? "2px solid var(--green)" : "2px solid var(--surface3)",
+                        background: active ? "var(--green)" : "var(--surface2)",
+                        color: active ? "#000" : "var(--white)",
                         fontWeight: 600,
                         fontSize: 13,
                         cursor: "pointer",
@@ -535,7 +586,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
           </div>
         </div>
 
-        {showPlaylistPicker && <PlaylistPicker />}
+        {showPlaylistPicker && renderPlaylistPicker()}
       </div>
     );
   }
@@ -619,7 +670,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
         </div>
       </div>
 
-      {showPlaylistPicker && <PlaylistPicker />}
+      {showPlaylistPicker && renderPlaylistPicker()}
     </div>
   );
 }
