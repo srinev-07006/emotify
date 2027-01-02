@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from "react";
 import * as faceapi from "@vladmandic/face-api/dist/face-api.js";
+import BrandLogo from "../components/BrandLogo";
 import { analyzeFrames, preloadEmotionModel } from "../services/emotionDetector";
 import { recommendTracks, LANGUAGES } from "../services/musicService";
 import {
@@ -219,6 +220,7 @@ function Camera({ navigate, logout }) {
     <div className="camera-screen">
       <div className="topbar">
         <div className="topbar-logo">
+          <BrandLogo size={24} />
           emo<span>tify</span>
         </div>
         <div className="topbar-actions" style={{ gap: 4 }}>

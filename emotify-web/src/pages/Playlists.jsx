@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { getExternalTrackUrl } from '../services/musicService';
 import {
   getPlaylists,
@@ -70,7 +71,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
       <div className="result-screen">
         <div className="topbar">
           <button className="back-btn" onClick={() => setSelected(null)}>‹</button>
-          <div className="topbar-logo">emo<span>tify</span></div>
+          <div className="topbar-logo"><BrandLogo size={24} />emo<span>tify</span></div>
           <div style={{ width: 36 }} />
         </div>
         <div className="playlist-header">
@@ -145,7 +146,7 @@ function Playlists({ navigate, currentTrack, isPlaying, onPlayTrack }) {
     <div className="history-screen">
       <div className="topbar">
         <button className="back-btn" onClick={() => navigate('camera')}>‹</button>
-        <div className="topbar-logo">emo<span>tify</span></div>
+        <div className="topbar-logo"><BrandLogo size={24} />emo<span>tify</span></div>
         <button className="icon-btn" onClick={() => setCreating(true)}>＋</button>
       </div>
 

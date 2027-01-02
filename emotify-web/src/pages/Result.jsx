@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import BrandLogo from "../components/BrandLogo";
 import {
   getFeedback,
   saveFeedback,
@@ -409,6 +410,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
             ‹
           </button>
           <div className="topbar-logo">
+            <BrandLogo size={24} />
             emo<span>tify</span>
           </div>
           <button className="icon-btn" onClick={() => navigate("history")}>
@@ -550,6 +552,7 @@ function Result({ result, navigate, currentTrack, isPlaying, onPlayTrack }) {
           ‹
         </button>
         <div className="topbar-logo">
+          <BrandLogo size={24} />
           emo<span>tify</span>
         </div>
         <button className="icon-btn" onClick={() => navigate("history")}>

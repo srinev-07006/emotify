@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { getHistory } from '../services/dataService';
 
 const EMOJI = { happy:'😊', sad:'😢', angry:'😠', neutral:'😐', fear:'😨', surprise:'😲', disgust:'🤢' };
@@ -18,7 +19,7 @@ function History({ navigate }) {
     <div className="history-screen">
       <div className="topbar">
         <button className="back-btn" onClick={() => navigate('camera')}>‹</button>
-        <div className="topbar-logo">emo<span>tify</span></div>
+        <div className="topbar-logo"><BrandLogo size={24} />emo<span>tify</span></div>
         <div style={{width:36}} />
       </div>
 

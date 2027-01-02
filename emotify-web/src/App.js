@@ -7,6 +7,7 @@ import History from './pages/History';
 import Playlists from './pages/Playlists';
 import Profile from './pages/Profile';
 import AudioPlayerBar from './components/AudioPlayerBar';
+import BrandLogo from './components/BrandLogo';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -57,7 +58,9 @@ function ResetPasswordScreen({ onDone, onCancel }) {
   return (
     <div className="auth-screen">
       <div className="auth-hero">
-        <div className="auth-logo-mark">🔒</div>
+        <div className="auth-logo-mark">
+          <BrandLogo size={72} />
+        </div>
         <div className="auth-title">Set New Password</div>
       </div>
       <div className="auth-body">

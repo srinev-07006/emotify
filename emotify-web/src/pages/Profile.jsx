@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import {
   getProfileAndAnalytics,
   getPreferences,
@@ -109,7 +110,7 @@ function Profile({ navigate, logout }) {
     <div className="history-screen">
       <div className="topbar">
         <button className="back-btn" onClick={() => navigate('camera')}>‹</button>
-        <div className="topbar-logo">emo<span>tify</span></div>
+        <div className="topbar-logo"><BrandLogo size={24} />emo<span>tify</span></div>
         <button className="icon-btn" onClick={logout}>↪</button>
       </div>
 

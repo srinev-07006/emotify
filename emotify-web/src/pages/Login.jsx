@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { signIn, sendPasswordReset } from '../services/dataService';
 import { isSupabaseConfigured } from '../supabaseClient';
 
@@ -41,7 +42,9 @@ function Login({ navigate }) {
   return (
     <div className="auth-screen">
       <div className="auth-hero">
-        <div className="auth-logo-mark">🎵</div>
+        <div className="auth-logo-mark">
+          <BrandLogo size={72} />
+        </div>
         <div className="auth-title">
           {forgotMode ? 'Reset Password' : 'Log in to Emotify'}
         </div>
